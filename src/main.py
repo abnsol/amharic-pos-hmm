@@ -23,6 +23,10 @@ def main() -> None:
     processed_dir = ROOT / "data" / "processed"
     models_dir = ROOT / "models"
     outputs_dir = ROOT / "outputs"
+    manual_tsv = outputs_dir / "gpac" / "gpac_manual_25.tsv"
+    for path in (raw_wic, raw_gpac, manual_tsv):
+        if not path.is_file():
+            raise FileNotFoundError(f"Required input missing: {path}. See README.md for setup.")
 
     print("=== [1/6] Preprocessing WIC corpus ===")
     t1 = run_preprocessing(raw_wic, processed_dir, outputs_dir, seed=DEFAULT_SEED)
@@ -54,21 +58,9 @@ def main() -> None:
         f"{t6['unknown_tokens']} unknown ({t6['unknown_share_pct']}%)"
     )
 
-    manual_tsv = outputs_dir / "gpac" / "gpac_manual_25.tsv"
-    if manual_tsv.exists():
-        first_data = [
-            ln.split("\t")
-            for ln in manual_tsv.read_text(encoding="utf-8").splitlines()[1:]
-            if ln.strip()
-        ]
-        if first_data and all(len(p) >= 5 and (p[4].strip() or p[2].strip()) for p in first_data):
-            t6_eval = score_manual_gpac(manual_tsv, models_dir, outputs_dir)
-            print("Manual GPAC evaluation:", json.dumps(t6_eval, indent=2))
-        else:
-            print(
-                "Note: outputs/gpac/gpac_manual_25.tsv has blank manual tags; "
-                "fill them and run `python src/gpac_apply.py --score-manual` to compute manual GPAC scores."
-            )
+    manual = score_manual_gpac(manual_tsv, models_dir, outputs_dir)
+    print(f"Manual GPAC: {manual['correct_tokens']}/{manual['manual_tokens']} correct "
+          f"({manual['accuracy']:.2%}), macro F1 = {manual['macro_f1_active']:.4f}")
 
     print("\nReproducibility run completed cleanly.")
 

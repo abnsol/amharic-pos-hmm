@@ -6,26 +6,26 @@
     "candidate_segments_scanned": 29921,
     "clean_dedup_pool_size": 22950,
     "app_sentences_selected": 500,
-    "manual_sentences_selected": 25,
+    "manual_sentences_excluded": 25,
     "seed": 42
   },
-  "application_tokens": 7804,
-  "unknown_tokens": 3198,
-  "unknown_share_pct": 40.979,
+  "application_tokens": 7801,
+  "unknown_tokens": 3206,
+  "unknown_share_pct": 41.0973,
   "unknown_bucket_counts": {
-    "<UNK_OTHER>": 1527,
-    "<UNK_PREP>": 432,
+    "<UNK_OTHER>": 1533,
+    "<UNK_PREP>": 431,
     "<UNK_YE>": 297,
-    "<UNK_CONJ_SUFF>": 233,
-    "<UNK_SUB_VP>": 185,
-    "<UNK_VN>": 140,
-    "<UNK_YE_VREL>": 106,
+    "<UNK_CONJ_SUFF>": 234,
+    "<UNK_SUB_VP>": 187,
+    "<UNK_VN>": 141,
+    "<UNK_YE_VREL>": 105,
     "<UNK_PUNC>": 93,
-    "<UNK_PREP_CONJ>": 59,
+    "<UNK_PREP_CONJ>": 61,
     "<UNK_PREP_VP>": 42,
-    "<UNK_NUM>": 27,
+    "<UNK_NUM>": 26,
     "<UNK_VSUFF>": 25,
-    "<UNK_PLUR_N>": 17,
+    "<UNK_PLUR_N>": 16,
     "<UNK_NUMP>": 15
   },
   "top_unknown_gpac_words": [
@@ -74,15 +74,7 @@
       "count": 5
     },
     {
-      "word": "ክርስቲያን",
-      "count": 5
-    },
-    {
       "word": "ስርአት",
-      "count": 5
-    },
-    {
-      "word": "ቤተ",
       "count": 5
     },
     {
@@ -106,7 +98,15 @@
       "count": 4
     },
     {
+      "word": "ክርስቲያን",
+      "count": 4
+    },
+    {
       "word": "እ",
+      "count": 4
+    },
+    {
+      "word": "ቤተ",
       "count": 4
     }
   ],
@@ -203,31 +203,31 @@
     }
   ],
   "predicted_tag_distribution": {
-    "N": 2728,
-    "NP": 1224,
+    "N": 2731,
+    "NP": 1220,
     "PUNC": 765,
     "V": 576,
-    "VP": 481,
-    "VREL": 306,
+    "VP": 484,
+    "VREL": 303,
     "PREP": 295,
     "ADJ": 214,
     "NC": 180,
     "VN": 172,
-    "AUX": 170,
-    "NUMCR": 157,
+    "AUX": 168,
+    "NUMCR": 153,
     "PRON": 107,
-    "CONJ": 88,
-    "NPC": 75,
+    "CONJ": 90,
+    "NPC": 77,
     "PRONP": 67,
     "ADV": 65,
     "NUMP": 52,
     "ADJP": 41,
     "VPC": 23,
     "UNC": 5,
-    "ADJC": 4,
     "PRONC": 3,
+    "ADJC": 3,
     "VC": 3,
-    "NUMOR": 2,
+    "NUMOR": 3,
     "NUMC": 1
   }
 }

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import random
 import re
@@ -34,17 +33,41 @@ def is_clean_amharic_sentence(tokens: list[str], min_len: int = 6, max_len: int 
     return (ethiopic_count / len(non_punc)) >= 0.80
 
 
+def load_manual_sentences(manual_tsv: Path, tags: list[str]) -> dict[int, list[tuple[str, str, str, str]]]:
+    """Read the fixed human annotations, keeping each word and its three labels together."""
+    sentences: dict[int, list[tuple[str, str, str, str]]] = {}
+    with manual_tsv.open(encoding="utf-8") as fh:
+        header = fh.readline().rstrip("\r\n").split("\t")
+        if header != ["Sentence ID", "Word", "Annotator_Tag", "annotator_Tag_2", "Adjudicated_Gold_Tag"]:
+            raise ValueError(f"Unexpected annotation columns in {manual_tsv}")
+        for row_num, line in enumerate(fh, 2):
+            sid, word, a1, a2, gold = line.rstrip("\r\n").split("\t")
+            word = normalize_token(word)
+            if not gold.strip():
+                raise ValueError(f"Missing gold tag on line {row_num} ({word})")
+            if not word or any(tag not in tags for tag in (a1, a2, gold)):
+                raise ValueError(f"Empty word or invalid WIC tag on line {row_num}")
+            sentences.setdefault(int(sid), []).append((word, a1, a2, gold))
+
+    if len(sentences) != 25:
+        raise ValueError(f"Expected exactly 25 annotated GPAC sentences, found {len(sentences)}")
+    # Compare normalized words, not IDs or labels, so both scoring and sampling reject duplicates.
+    if len({tuple(row[0] for row in rows) for rows in sentences.values()}) != len(sentences):
+        raise ValueError("Duplicate sentences in the manual GPAC evaluation")
+    return sentences
+
+
 def sample_gpac_sentences(
     gpac_path: Path,
+    reserved: set[tuple[str, ...]],
     n_app: int = 500,
-    n_manual: int = 25,
     seed: int = DEFAULT_SEED,
     n_chunks: int = 50,
     chunk_bytes: int = 120_000,
-) -> tuple[list[list[str]], list[list[str]], dict[str, int]]:
-    """Sample clean, deduplicated sentences evenly across byte offsets of GPAC.txt."""
+) -> tuple[list[list[str]], dict[str, int]]:
+    """Sample automatic examples without reusing the manually labeled sentences."""
     file_size = gpac_path.stat().st_size
-    seen: set[str] = set()
+    seen: set[tuple[str, ...]] = set()
     pool: list[list[str]] = []
     candidates_scanned = 0
 
@@ -71,18 +94,20 @@ def sample_gpac_sentences(
                 tokens = tokenize_raw_sentence(seg)
                 if not is_clean_amharic_sentence(tokens):
                     continue
-                key = " ".join(tokens)
+                key = tuple(tokens)
                 if key not in seen:
                     seen.add(key)
                     pool.append(tokens)
 
-    needed = n_app + n_manual
-    assert len(pool) >= needed, f"Only extracted {len(pool)} clean GPAC sentences; need {needed}"
+    if not reserved.issubset(seen):
+        raise ValueError("Some manual sentences are absent from the GPAC pool. Check the corpus and tokenization.")
+    if len(pool) - len(reserved) < n_app:
+        raise ValueError(f"Not enough distinct GPAC sentences for {n_app} automatic examples")
 
-    rng = random.Random(seed)
-    rng.shuffle(pool)
-    app_sentences = pool[:n_app]
-    manual_sentences = pool[n_app : n_app + n_manual]
+    random.Random(seed).shuffle(pool)
+    # Keep existing demo IDs stable: replace only overlaps with the next eligible sentences.
+    replacements = (s for s in pool[n_app:] if tuple(s) not in reserved)
+    app_sentences = [next(replacements) if tuple(s) in reserved else s for s in pool[:n_app]]
 
     extraction_info = {
         "gpac_file_bytes": file_size,
@@ -91,10 +116,10 @@ def sample_gpac_sentences(
         "candidate_segments_scanned": candidates_scanned,
         "clean_dedup_pool_size": len(pool),
         "app_sentences_selected": len(app_sentences),
-        "manual_sentences_selected": len(manual_sentences),
+        "manual_sentences_excluded": len(reserved),
         "seed": seed,
     }
-    return app_sentences, manual_sentences, extraction_info
+    return app_sentences, extraction_info
 
 
 def run_gpac_application(
@@ -102,13 +127,15 @@ def run_gpac_application(
     models_dir: Path,
     outputs_dir: Path,
 ) -> dict[str, object]:
-    """Extract & tag 500 GPAC sentences, export blind 25-sentence manual template, and log OOV stats."""
+    """Tag 500 GPAC sentences and log OOV statistics without modifying the human labels."""
     gpac_dir = outputs_dir / "gpac"
     gpac_dir.mkdir(parents=True, exist_ok=True)
     tags, word_to_id, meta, arrays = load_saved_model(models_dir)
     unk_mode = str(meta["unk_mode"])
 
-    app_sents, manual_sents, extraction_info = sample_gpac_sentences(gpac_path)
+    manual = load_manual_sentences(gpac_dir / "gpac_manual_25.tsv", tags)
+    reserved = {tuple(row[0] for row in rows) for rows in manual.values()}
+    app_sents, extraction_info = sample_gpac_sentences(gpac_path, reserved)
 
     total_tokens = 0
     unk_tokens = 0
@@ -135,23 +162,13 @@ def run_gpac_application(
                     unk_tokens += 1
                     unk_bucket_counts[m] += 1
                     unk_word_counts[w] += 1
-                    if len(unk_examples) < 25:
+                    if len(unk_examples) < 15:
                         unk_examples.append({
                             "sentence_id": str(sid),
                             "word": w,
                             "unk_bucket": m,
                             "predicted_tag": p,
                         })
-
-    # 2. Save blind 25-sentence manual annotation template only if it does not already exist
-    # so re-running main.py never overwrites completed human annotations.
-    manual_path = gpac_dir / "gpac_manual_25.tsv"
-    if not manual_path.exists():
-        with manual_path.open("w", encoding="utf-8", newline="\n") as fh:
-            fh.write("Sentence ID\tWord\tAnnotator_1_Tag\tAnnotator_2_Tag\tAdjudicated_Gold_Tag\n")
-            for sid, words in enumerate(manual_sents, 1):
-                for w in words:
-                    fh.write(f"{sid}\t{w}\t\t\t\n")
 
     stats = {
         "extraction": extraction_info,
@@ -162,7 +179,7 @@ def run_gpac_application(
         "top_unknown_gpac_words": [
             {"word": w, "count": c} for w, c in unk_word_counts.most_common(20)
         ],
-        "sample_unknown_predictions": unk_examples[:15],
+        "sample_unknown_predictions": unk_examples,
         "predicted_tag_distribution": dict(pred_tag_counts.most_common()),
     }
     (gpac_dir / "gpac_stats.json").write_text(
@@ -180,42 +197,19 @@ def score_manual_gpac(
     """Evaluate saved HMM against manually annotated GPAC sentences and report agreement."""
     tags, word_to_id, meta, arrays = load_saved_model(models_dir)
     unk_mode = str(meta["unk_mode"])
-    valid_tags = set(tags)
-
-    sentences: dict[int, list[str]] = {}
+    sentences = load_manual_sentences(manual_tsv, tags)
     gold_all: list[str] = []
     ann1_all: list[str] = []
     ann2_all: list[str] = []
 
-    with manual_tsv.open("r", encoding="utf-8") as fh:
-        header = fh.readline()
-        assert header.startswith("Sentence ID\t")
-        for row_num, line in enumerate(fh, 2):
-            parts = line.rstrip("\r\n").split("\t")
-            if len(parts) < 5:
-                raise ValueError(f"Line {row_num} needs 5 tab-separated columns: {line!r}")
-            sid = int(parts[0])
-            word = normalize_token(parts[1])
-            a1, a2, gold = parts[2].strip(), parts[3].strip(), parts[4].strip()
-            final_gold = gold or a1
-            if not final_gold:
-                raise ValueError(f"Missing gold tag on line {row_num} ({word})")
-            if final_gold not in valid_tags:
-                raise ValueError(f"Invalid WIC tag {final_gold!r} on line {row_num}")
-            sentences.setdefault(sid, []).append(word)
-            gold_all.append(final_gold)
-            if a1:
-                ann1_all.append(a1)
-            if a2:
-                ann2_all.append(a2)
-
     pred_all: list[str] = []
     known_flags: list[bool] = []
     mismatches: list[dict[str, object]] = []
-    idx_cursor = 0
-
     for sid in sorted(sentences):
-        words = sentences[sid]
+        words, ann1, ann2, gold = zip(*sentences[sid])
+        ann1_all.extend(ann1)
+        ann2_all.extend(ann2)
+        gold_all.extend(gold)
         pred, _, trace = viterbi_decode(
             words, tags, arrays["log_pi"], arrays["log_A"], arrays["log_B"],
             word_to_id, unk_mode=unk_mode, return_trace=True,
@@ -223,8 +217,7 @@ def score_manual_gpac(
         assert trace is not None
         pred_all.extend(pred)
         known_flags.extend(not u for u in trace.is_unknown)
-        for pos, (w, p, u, m) in enumerate(zip(words, pred, trace.is_unknown, trace.mapped_tokens), 1):
-            g = gold_all[idx_cursor]
+        for pos, (w, g, p, u, m) in enumerate(zip(words, gold, pred, trace.is_unknown, trace.mapped_tokens), 1):
             if g != p:
                 mismatches.append({
                     "sentence_id": sid,
@@ -236,7 +229,6 @@ def score_manual_gpac(
                     "is_unk": u,
                     "mapped_token": m,
                 })
-            idx_cursor += 1
 
     active_tags = sorted(set(gold_all) | set(pred_all))
     total = len(gold_all)
@@ -246,25 +238,23 @@ def score_manual_gpac(
     unk_tot = total - known_tot
     unk_cor = correct - known_cor
 
-    agreement = None
-    if len(ann1_all) == total and len(ann2_all) == total:
-        raw_agree = sum(1 for a, b in zip(ann1_all, ann2_all) if a == b) / total
-        kappa = float(cohen_kappa_score(ann1_all, ann2_all))
-        agreement = {
-            "annotators_checked": 2,
-            "raw_agreement": raw_agree,
-            "cohens_kappa": kappa,
-        }
-
     eval_summary = {
         "manual_sentences": len(sentences),
         "manual_tokens": total,
+        "correct_tokens": correct,
+        "known_tokens": known_tot,
+        "unknown_tokens": unk_tot,
+        "active_tags_count": len(active_tags),
         "accuracy": correct / total,
         "known_accuracy": known_cor / known_tot if known_tot else 0.0,
         "unknown_accuracy": unk_cor / unk_tot if unk_tot else 0.0,
         "unknown_share_pct": round(100.0 * unk_tot / total, 2),
         "macro_f1_active": float(f1_score(gold_all, pred_all, labels=active_tags, average="macro", zero_division=0)),
-        "agreement": agreement,
+        "agreement": {
+            "annotators_checked": 2,
+            "raw_agreement": sum(a == b for a, b in zip(ann1_all, ann2_all)) / total,
+            "cohens_kappa": float(cohen_kappa_score(ann1_all, ann2_all)),
+        },
         "mismatches_sample": mismatches[:30],
     }
     gpac_dir = outputs_dir / "gpac"

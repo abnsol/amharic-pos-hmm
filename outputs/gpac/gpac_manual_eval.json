@@ -1,6 +1,10 @@
 {
   "manual_sentences": 25,
   "manual_tokens": 421,
+  "correct_tokens": 332,
+  "known_tokens": 268,
+  "unknown_tokens": 153,
+  "active_tags_count": 26,
   "accuracy": 0.7885985748218527,
   "known_accuracy": 0.8955223880597015,
   "unknown_accuracy": 0.6013071895424836,
