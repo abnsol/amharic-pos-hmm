@@ -200,7 +200,9 @@ The first column contains the initial scores. For example, $V_1(N)=\ln(0.70\time
 ### 4.5 Integrated Tagger Architecture
 The CLI and local Web GUI load the saved model without retraining, run Viterbi and mark unknown words with their emission buckets. The [five non-WIC demonstrations](../outputs/tagger/demo_5_sentences.md) use the same raw tokenizer as GPAC. It preserves common abbreviations and decimals, splits punctuation and applies the normalization from §3.2.
 
-WIC supplies token boundaries that cannot always be inferred from raw text. For example, WIC sometimes treats `በአዲስ አበባ` as one token, while demo 4 splits it into two. The same issue affects slash-separated numbers: the WIC token `በ1993/94` becomes `በ1993`, `/` and `94`. WIC accuracy measures tagging with the supplied boundaries, not end-to-end segmentation.
+Raw text keeps decimal points and slashes between digits, as in `በ1993/94`. Each sentence restarts at π. For each multiword vocabulary entry we count training occurrences as a single token and as separate words. We keep entries joined at least half the time (405 phrases), taking the longest match first. Demo 4 now recognizes `በአዲስ አበባ` as one token.
+
+We selected the minimum joined share by [validation boundary F1](../outputs/hmm/boundaries.csv). We joined each sentence's gold tokens with spaces and compared internal token boundaries by character offset after removing spaces. Phrase matching raised boundary F1 from 0.9836 to 0.9885 and exact matches from 431 to 497 of 771 sentences. Reconstructed spacing is approximate. Official tagging metrics use the supplied gold boundaries.
 
 ---
 
@@ -260,15 +262,15 @@ Punctuation has distinctive forms and a high training count. In contrast, `NUMC`
 ![WIC Test Confusion Matrix](../outputs/evaluation/confusion_matrix.png)
 
 ### 5.3 GPAC Application & Manual Evaluation
-**Automatic application.** The [GPAC corpus](https://doi.org/10.3390/info12010020) is untagged. We sampled 50 evenly spaced 120,000-byte windows, normalized doubled `፡` to `።`, removed partial window edges and split on `።`, `!`, `?` or line breaks. We kept sentences with 6–35 tokens including punctuation, a final `።`, `!` or `?`, and no replacement character (`U+FFFD`).
+**Automatic application.** The [GPAC corpus](https://doi.org/10.3390/info12010020) is untagged. We sampled 50 evenly spaced 120,000-byte windows, normalized doubled `፡` to `።`, removed partial window edges and split on `።`, `!`, `?`, standalone periods or line breaks. Before phrase matching we kept sentences with 6–35 tokens including punctuation, a final `።`, `!` or `?`, and no replacement character (`U+FFFD`).
 
 For the language check only, we excluded standalone tokens from a fixed list: `። ፣ ፤ ፡ ! ? " ' ( ) / -`. At least four tokens had to remain, and at least 80% of them had to contain a character in the Ethiopic block (`U+1200–U+137F`). This list does not cover all punctuation: `፥`, for example, counts as Ethiopic.
 
-Deduplication yielded 22,950 candidates. We shuffled with seed 42 and selected 500, replacing any overlap with the fixed manual sample using the next eligible candidate. All 525 selected sentences (500 automatic and 25 manual) also met the 80% threshold when we rechecked them excluding all punctuation-only tokens.
+Deduplication by normalized text ignoring spaces yielded 22,958 candidates. We shuffled with seed 42 and selected 500, replacing any overlap with the fixed manual sample using the next eligible candidate. All 525 selected sentences (500 automatic and 25 manual) also met the 80% threshold when we rechecked them excluding all punctuation-only tokens.
 
-The [automatic output](../outputs/gpac/gpac_500_tagged.tsv) has **7,801 tokens, of which 3,206 (41.10%) are unknown** to the model. Examples include `?` (35), `(` (28), `እኔ` (6) and `ስርአት` (5). Unknown symbols are internal emission lookups, not output tags. The [statistics](../outputs/gpac/gpac_stats.json) measure vocabulary coverage, not accuracy.
+The [automatic output](../outputs/gpac/gpac_500_tagged.tsv) has **7,863 tokens, of which 3,188 (40.54%) are unknown** to the model. Examples include `?` (29), `(` (23), `እኔ` (7) and `እንዲህ` (8). Unknown symbols are internal emission lookups, not output tags. The [statistics](../outputs/gpac/gpac_stats.json) measure vocabulary coverage, not accuracy.
 
-**Manual evaluation.** The [fixed annotated sample](../outputs/gpac/gpac_manual_25.tsv) has 25 sentences, all verified against the GPAC candidate pool. Abenezer Solomon and Dagmawi Kassa agreed on 413 of 421 tokens before adjudication (98.10%; Cohen’s κ = 0.9782). Using the adjudicated tags, the [model scored](../outputs/gpac/gpac_manual_eval.json) **332/421 correct (78.86%)** and **0.5972 macro F1** over 26 active tags. Known accuracy was 240/268 (89.55%); unknown accuracy was 92/153 (60.13%). Unknowns made up 36.34% of this sample but accounted for 61 of its 89 errors.
+**Manual evaluation.** The [fixed annotated sample](../outputs/gpac/gpac_manual_25.tsv) has 25 sentences, all verified against the GPAC candidate pool. Scoring preserves the original human token boundaries, including the three tokens in `15 / 2009` in sentence 25. Abenezer Solomon and Dagmawi Kassa agreed on 413 of 421 tokens before adjudication (98.10%; Cohen’s κ = 0.9782). Using the adjudicated tags, the [model scored](../outputs/gpac/gpac_manual_eval.json) **332/421 correct (78.86%)** and **0.5972 macro F1** over 26 active tags. Known accuracy was 240/268 (89.55%); unknown accuracy was 92/153 (60.13%). Unknowns made up 36.34% of this sample but accounted for 61 of its 89 errors.
 
 ### 5.4 Error Analysis & Improvement Suggestions
 The [eight annotated errors](../outputs/error_analysis/error_analysis.md) include complete sentences, target positions, gold tags and predictions. They illustrate seven issues:
@@ -287,7 +289,7 @@ The [eight annotated errors](../outputs/error_analysis/error_analysis.md) includ
 
 The supervised first-order HMM achieved **86.17% WIC accuracy**, 3.96 percentage points above full MFT. The advantage came from truly unseen words; the baseline did better on words observed in training. The manual GPAC result of **78.86%** suggests a domain gap, but 25 sentences cannot represent the entire corpus. WIC’s supplied token boundaries also make the two settings different.
 
-Future experiments should test more specific verb affixes and train-derived multiword recognition on validation, tracking both rare-tag F1 and unknown accuracy. A second-order model would be a separate extension beyond this assignment.
+Future experiments should test more specific verb affixes and context-sensitive multiword recognition on validation, tracking both rare-tag F1 and unknown accuracy. A second-order model would be a separate extension beyond this assignment.
 
 ## References
 

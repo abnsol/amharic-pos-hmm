@@ -48,14 +48,13 @@
 
 ## Sentence 4
 **Input:** `ዛሬ ጠዋት በአዲስ አበባ ከባድ ዝናብ ዘነበ።`
-**Viterbi log score:** `-52.6690` | **`<UNK>` tokens:** `2`
+**Viterbi log score:** `-41.6313` | **`<UNK>` tokens:** `2`
 
 | Word | Predicted Tag | Unknown Status |
 | :--- | :--- | :--- |
 | ዛሬ | **ADV** | known |
 | ጠዋት | **N** | `<UNK>` (`<UNK_OTHER>`) |
-| በአዲስ | **ADJP** | known |
-| አበባ | **N** | known |
+| በአዲስ አበባ | **NP** | known |
 | ከባድ | **ADJ** | known |
 | ዝናብ | **N** | known |
 | ዘነበ | **V** | `<UNK>` (`<UNK_OTHER>`) |

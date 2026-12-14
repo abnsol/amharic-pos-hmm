@@ -161,6 +161,23 @@ _WORD_RE = r"""(?:[^\s።፣፤፡?!"'“”()\[\]{}<>/;,.]|(?<=\d)[./](?=\d))+"
 _TOKENIZER_RE = re.compile(rf"\w*[0-9፩-፼][ዓአ]/ም\.?|{_ABBREV_RE}|{_WORD_RE}|\S")
 
 
+def merge_phrases(words: list[str], phrases: set[str]) -> list[str]:
+    """Greedy longest match among multiword observations retained by the HMM."""
+    if not phrases:
+        return words
+    width = max(phrase.count(" ") for phrase in phrases) + 1
+    merged = []
+    i = 0
+    while i < len(words):
+        for end in range(min(i + width, len(words)), i, -1):
+            candidate = " ".join(words[i:end])
+            if end == i + 1 or candidate in phrases:
+                merged.append(candidate)
+                i = end
+                break
+    return merged
+
+
 def tokenize_raw_sentence(text: str) -> list[str]:
     """Keep abbreviations and numbers intact and detach surrounding punctuation."""
     prepared = re.sub(r"፡\s*፡", "።", text)

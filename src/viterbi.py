@@ -8,7 +8,7 @@ from typing import Sequence
 
 import numpy as np
 
-from text_norm import map_unknown_token, tokenize_raw_sentence
+from text_norm import map_unknown_token, merge_phrases, tokenize_raw_sentence
 
 
 @dataclass
@@ -285,7 +285,7 @@ def run_viterbi_demos(
     ]
     demo_outputs = []
     for raw_sent in demo_inputs:
-        tokens = tokenize_raw_sentence(raw_sent)
+        tokens = merge_phrases(tokenize_raw_sentence(raw_sent), set(meta.get("phrases", [])))
         pred, log_p, trace = viterbi_decode(
             tokens, tags, arrays["log_pi"], arrays["log_A"], arrays["log_B"],
             word_to_id, unk_mode=unk_mode, return_trace=True,

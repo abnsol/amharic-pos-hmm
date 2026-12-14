@@ -9,7 +9,7 @@ from pathlib import Path
 
 from sklearn.metrics import cohen_kappa_score, f1_score
 
-from text_norm import normalize_token, raw_sentences
+from text_norm import merge_phrases, normalize_token, raw_sentences
 from viterbi import load_saved_model, viterbi_decode
 
 DEFAULT_SEED = 42
@@ -137,6 +137,7 @@ def run_gpac_application(
     reserved = {sentence_key(row[0] for row in rows) for rows in manual.values()}
     app_sents, extraction_info = sample_gpac_sentences(gpac_path, reserved)
 
+    phrases = set(meta.get("phrases", []))
     total_tokens = 0
     unk_tokens = 0
     unk_bucket_counts: Counter[str] = Counter()
@@ -147,7 +148,8 @@ def run_gpac_application(
     tagged_path = gpac_dir / "gpac_500_tagged.tsv"
     with tagged_path.open("w", encoding="utf-8", newline="\n") as fh:
         fh.write("Sentence ID\tWord\tPredicted tag\n")
-        for sid, words in enumerate(app_sents, 1):
+        for sid, tokens in enumerate(app_sents, 1):
+            words = merge_phrases(tokens, phrases)
             pred_tags, _, trace = viterbi_decode(
                 words, tags, arrays["log_pi"], arrays["log_A"], arrays["log_B"],
                 word_to_id, unk_mode=unk_mode, return_trace=True,

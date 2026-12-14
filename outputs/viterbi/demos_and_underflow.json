@@ -178,7 +178,7 @@
     },
     {
       "sentence": "ተማሪዎቹ ትምህርት ቤት ሄዱ ።",
-      "log_prob": -29.98376416375762,
+      "log_prob": -25.58014033859,
       "tokens": [
         {
           "word": "ተማሪዎቹ",
@@ -187,16 +187,10 @@
           "mapped_token": "ተማሪዎቹ"
         },
         {
-          "word": "ትምህርት",
+          "word": "ትምህርት ቤት",
           "tag": "N",
           "is_unk": false,
-          "mapped_token": "ትምህርት"
-        },
-        {
-          "word": "ቤት",
-          "tag": "N",
-          "is_unk": false,
-          "mapped_token": "ቤት"
+          "mapped_token": "ትምህርት ቤት"
         },
         {
           "word": "ሄዱ",

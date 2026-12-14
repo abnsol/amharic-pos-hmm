@@ -59,7 +59,7 @@ In [results.json](outputs/evaluation/results.json), `by_training_frequency` comp
   ```
   The worked example uses a three-tag teaching HMM, not the trained 31-tag model. The JSON includes the parameter tables, scores, backpointers, final argmax and reverse path. The 110-token stress test joins two validation sequences for numerical illustration only.
 - **4. Integrated POS Tagger (loads saved parameters from `models/`, no retraining):**
-  WIC supplies token boundaries. The CLI, GUI and GPAC share a raw tokenizer and use WIC normalization, but cannot reproduce every WIC boundary. For example, WIC can treat a multiword span or a slash-separated number like `በ1993/94` as one token. The raw tokenizer splits the latter into `በ1993`, `/` and `94`.
+  WIC and manual evaluation preserve annotated boundaries. Raw input uses the same normalization, keeps `በ1993/94` intact and matches training phrases such as `በአዲስ አበባ`. See [validation boundary scores](outputs/hmm/boundaries.csv).
   - Web GUI (recommended for live demo):
     ```bash
     python src/gui/tagger.py --gui

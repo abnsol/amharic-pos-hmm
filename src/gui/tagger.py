@@ -13,7 +13,7 @@ if __name__ == "__main__":
     # Running this file directly puts gui/ on the import path, not its parent src/.
     sys.path.insert(0, str(GUI_DIR.parent))
 
-from text_norm import raw_sentences
+from text_norm import merge_phrases, raw_sentences
 from viterbi import load_saved_model, viterbi_decode
 
 DEMO_NON_WIC_SENTENCES = [
@@ -31,6 +31,7 @@ class LoadedPOSTagger:
     def __init__(self, models_dir: Path) -> None:
         self.tags, self.word_to_id, self.meta, self.arrays = load_saved_model(models_dir)
         self.unk_mode = str(self.meta["unk_mode"])
+        self.phrases = set(self.meta.get("phrases", []))
         self.tag_to_id = {t: i for i, t in enumerate(self.tags)}
 
     def tag_text(self, text: str) -> dict[str, object]:
@@ -38,7 +39,7 @@ class LoadedPOSTagger:
         items = []
         total = 0.0
         for words in raw_sentences(text):
-            result = self._tag_tokens(words)
+            result = self._tag_tokens(merge_phrases(words, self.phrases))
             items.extend(result)
             total += result[-1]["v_score"]
         return {

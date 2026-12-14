@@ -4,230 +4,229 @@
     "offsets_sampled": 50,
     "chunk_bytes": 120000,
     "candidate_segments_scanned": 29921,
-    "clean_dedup_pool_size": 22950,
+    "clean_dedup_pool_size": 22958,
     "app_sentences_selected": 500,
     "manual_sentences_excluded": 25,
     "seed": 42
   },
-  "application_tokens": 7801,
-  "unknown_tokens": 3206,
-  "unknown_share_pct": 41.0973,
+  "application_tokens": 7863,
+  "unknown_tokens": 3188,
+  "unknown_share_pct": 40.5443,
   "unknown_bucket_counts": {
-    "<UNK_OTHER>": 1533,
-    "<UNK_PREP>": 431,
-    "<UNK_YE>": 297,
-    "<UNK_CONJ_SUFF>": 234,
-    "<UNK_SUB_VP>": 187,
-    "<UNK_VN>": 141,
-    "<UNK_YE_VREL>": 105,
-    "<UNK_PUNC>": 93,
+    "<UNK_OTHER>": 1513,
+    "<UNK_PREP>": 396,
+    "<UNK_YE>": 303,
+    "<UNK_CONJ_SUFF>": 241,
+    "<UNK_SUB_VP>": 182,
+    "<UNK_VN>": 162,
+    "<UNK_YE_VREL>": 123,
+    "<UNK_PUNC>": 85,
     "<UNK_PREP_CONJ>": 61,
-    "<UNK_PREP_VP>": 42,
-    "<UNK_NUM>": 26,
-    "<UNK_VSUFF>": 25,
-    "<UNK_PLUR_N>": 16,
-    "<UNK_NUMP>": 15
+    "<UNK_PREP_VP>": 45,
+    "<UNK_VSUFF>": 27,
+    "<UNK_PLUR_N>": 21,
+    "<UNK_NUM>": 16,
+    "<UNK_NUMP>": 13
   },
   "top_unknown_gpac_words": [
     {
       "word": "?",
-      "count": 35
-    },
-    {
-      "word": "(",
-      "count": 28
+      "count": 29
     },
     {
       "word": ")",
-      "count": 27
+      "count": 28
     },
     {
-      "word": "አ",
-      "count": 13
-    },
-    {
-      "word": "ብዬ",
-      "count": 7
-    },
-    {
-      "word": "ም",
-      "count": 7
-    },
-    {
-      "word": "እኔ",
-      "count": 6
+      "word": "(",
+      "count": 23
     },
     {
       "word": "እንዲህ",
+      "count": 8
+    },
+    {
+      "word": "እኔ",
+      "count": 7
+    },
+    {
+      "word": "የ",
+      "count": 7
+    },
+    {
+      "word": "ይል",
+      "count": 7
+    },
+    {
+      "word": "ናት",
+      "count": 6
+    },
+    {
+      "word": "አ",
+      "count": 6
+    },
+    {
+      "word": "ም",
+      "count": 6
+    },
+    {
+      "word": "እዚህ",
       "count": 5
     },
     {
-      "word": "አገራት",
+      "word": "አምላክ",
       "count": 5
     },
     {
-      "word": "ሺህ",
-      "count": 5
-    },
-    {
-      "word": "እንግዲህ",
-      "count": 5
-    },
-    {
-      "word": "ስርአት",
-      "count": 5
-    },
-    {
-      "word": "እኮ",
+      "word": "ጤናማ",
       "count": 4
     },
     {
-      "word": "አንቀጽ",
+      "word": "ህገ",
       "count": 4
     },
     {
-      "word": "ችሎታ",
+      "word": "ቢሊዮን",
       "count": 4
     },
     {
-      "word": "ይሄ",
+      "word": "ዞሮ",
       "count": 4
     },
     {
-      "word": "ታዲያ",
-      "count": 4
-    },
-    {
-      "word": "ክርስቲያን",
-      "count": 4
-    },
-    {
-      "word": "እ",
+      "word": "ነን",
       "count": 4
     },
     {
       "word": "ቤተ",
+      "count": 4
+    },
+    {
+      "word": "ህወሃት",
+      "count": 4
+    },
+    {
+      "word": "የተቀመጠው",
       "count": 4
     }
   ],
   "sample_unknown_predictions": [
     {
       "sentence_id": "1",
-      "word": "ዳይመንዱ",
+      "word": "ያ",
       "unk_bucket": "<UNK_OTHER>",
       "predicted_tag": "N"
     },
     {
       "sentence_id": "1",
-      "word": "ከትልቁ",
+      "word": "ባዶነት",
+      "unk_bucket": "<UNK_OTHER>",
+      "predicted_tag": "V"
+    },
+    {
+      "sentence_id": "1",
+      "word": "ንዴት",
+      "unk_bucket": "<UNK_OTHER>",
+      "predicted_tag": "N"
+    },
+    {
+      "sentence_id": "1",
+      "word": "መራርነት",
+      "unk_bucket": "<UNK_OTHER>",
+      "predicted_tag": "N"
+    },
+    {
+      "sentence_id": "1",
+      "word": "በቂም",
       "unk_bucket": "<UNK_PREP>",
       "predicted_tag": "NP"
     },
     {
       "sentence_id": "1",
-      "word": "አንጀቷ",
+      "word": "የተሞሉ",
+      "unk_bucket": "<UNK_YE>",
+      "predicted_tag": "NP"
+    },
+    {
+      "sentence_id": "1",
+      "word": "አስተሳሰቦች",
       "unk_bucket": "<UNK_OTHER>",
       "predicted_tag": "N"
     },
     {
       "sentence_id": "1",
-      "word": "ባይወጣ",
+      "word": "ይመራህ",
       "unk_bucket": "<UNK_OTHER>",
       "predicted_tag": "N"
     },
     {
       "sentence_id": "1",
-      "word": "ኖሮ",
-      "unk_bucket": "<UNK_OTHER>",
-      "predicted_tag": "N"
-    },
-    {
-      "sentence_id": "1",
-      "word": "መፈጨት",
-      "unk_bucket": "<UNK_VN>",
-      "predicted_tag": "N"
-    },
-    {
-      "sentence_id": "1",
-      "word": "ስርአቷን",
-      "unk_bucket": "<UNK_OTHER>",
-      "predicted_tag": "N"
-    },
-    {
-      "sentence_id": "1",
-      "word": "ያበላሸው",
-      "unk_bucket": "<UNK_OTHER>",
-      "predicted_tag": "N"
-    },
-    {
-      "sentence_id": "1",
-      "word": "278",
-      "unk_bucket": "<UNK_NUM>",
-      "predicted_tag": "NUMCR"
-    },
-    {
-      "sentence_id": "1",
-      "word": "000",
-      "unk_bucket": "<UNK_NUM>",
-      "predicted_tag": "NUMCR"
-    },
-    {
-      "sentence_id": "1",
-      "word": "የሚያወጣ",
-      "unk_bucket": "<UNK_YE_VREL>",
-      "predicted_tag": "VREL"
-    },
-    {
-      "sentence_id": "1",
-      "word": "ዳይመንድ",
-      "unk_bucket": "<UNK_OTHER>",
-      "predicted_tag": "N"
-    },
-    {
-      "sentence_id": "1",
-      "word": "በመስረቅ",
+      "word": "በአንተ",
       "unk_bucket": "<UNK_PREP>",
       "predicted_tag": "NP"
     },
     {
       "sentence_id": "1",
-      "word": "ጠርጥሮ",
+      "word": "ግንኙነቶችህ",
       "unk_bucket": "<UNK_OTHER>",
       "predicted_tag": "N"
     },
     {
       "sentence_id": "1",
-      "word": "ማዋሉን",
-      "unk_bucket": "<UNK_VN>",
-      "predicted_tag": "VN"
+      "word": "ጤናማ",
+      "unk_bucket": "<UNK_OTHER>",
+      "predicted_tag": "N"
+    },
+    {
+      "sentence_id": "1",
+      "word": "ፍርሃቶች",
+      "unk_bucket": "<UNK_OTHER>",
+      "predicted_tag": "N"
+    },
+    {
+      "sentence_id": "2",
+      "word": "በሚከተሉት",
+      "unk_bucket": "<UNK_PREP_VP>",
+      "predicted_tag": "VP"
+    },
+    {
+      "sentence_id": "2",
+      "word": "የአጣዳፊነት",
+      "unk_bucket": "<UNK_YE>",
+      "predicted_tag": "NP"
+    },
+    {
+      "sentence_id": "2",
+      "word": "የተከታዮች",
+      "unk_bucket": "<UNK_YE>",
+      "predicted_tag": "NP"
     }
   ],
   "predicted_tag_distribution": {
-    "N": 2731,
-    "NP": 1220,
-    "PUNC": 765,
-    "V": 576,
-    "VP": 484,
-    "VREL": 303,
-    "PREP": 295,
-    "ADJ": 214,
-    "NC": 180,
-    "VN": 172,
-    "AUX": 168,
-    "NUMCR": 153,
-    "PRON": 107,
-    "CONJ": 90,
-    "NPC": 77,
-    "PRONP": 67,
-    "ADV": 65,
-    "NUMP": 52,
-    "ADJP": 41,
-    "VPC": 23,
-    "UNC": 5,
-    "PRONC": 3,
+    "N": 2748,
+    "NP": 1139,
+    "PUNC": 764,
+    "V": 605,
+    "VP": 492,
+    "VREL": 351,
+    "PREP": 284,
+    "ADJ": 229,
+    "VN": 195,
+    "NC": 187,
+    "AUX": 151,
+    "NUMCR": 129,
+    "PRON": 111,
+    "CONJ": 99,
+    "ADV": 85,
+    "NPC": 82,
+    "PRONP": 81,
+    "NUMP": 50,
+    "ADJP": 42,
+    "VPC": 15,
+    "UNC": 8,
+    "NUMOR": 7,
+    "VC": 5,
     "ADJC": 3,
-    "VC": 3,
-    "NUMOR": 3,
     "NUMC": 1
   }
 }

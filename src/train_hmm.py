@@ -14,7 +14,10 @@ import numpy as np
 import seaborn as sns
 from sklearn.metrics import f1_score
 
-from text_norm import MORPH14_UNK_BUCKETS, SURFACE_UNK_BUCKETS, UNK_TOKEN, map_unknown_token
+from text_norm import (
+    MORPH14_UNK_BUCKETS, SURFACE_UNK_BUCKETS, UNK_TOKEN,
+    map_unknown_token, merge_phrases, tokenize_raw_sentence,
+)
 from viterbi import load_tsv_sentences, viterbi_decode
 
 ALPHAS = (1.0, 0.1, 0.01, 0.001, 0.0001)
@@ -240,6 +243,60 @@ def save_training_deliverables(
             writer.writerow([tag, int(c_emit[t_idx].sum()), top_str])
 
 
+def select_phrases(train, validation, known_words, output: Path) -> list[str]:
+    """Estimate merge reliability on training, then choose the cutoff by validation boundary F1."""
+    joined = Counter(w for _, words, _ in train for w in words if " " in w and w in known_words)
+    widths = {len(w.split()) for w in joined}
+    separate = Counter()
+    for _, words, _ in train:
+        for width in widths:
+            for i in range(len(words) - width + 1):
+                parts = words[i:i + width]
+                if any(" " in part for part in parts):
+                    continue
+                span = " ".join(parts)
+                if span in joined:
+                    separate[span] += 1
+
+    def boundaries(words):
+        offsets = set()
+        position = 0
+        for word in words[:-1]:
+            position += len(word.replace(" ", ""))
+            offsets.add(position)
+        return offsets
+
+    samples = [
+        (words, boundaries(words), tokenize_raw_sentence(" ".join(words)))
+        for _, words, _ in validation
+    ]
+    best_f1 = -1
+    with output.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.writer(fh, lineterminator="\n")
+        writer.writerow(["min_share", "phrases", "exact_sentences", "precision", "recall", "f1"])
+        for cutoff in (None, 1.0, 0.75, 0.5, 0.25, 0.0):
+            phrases = {
+                w for w, n in joined.items()
+                if cutoff is not None and n / (n + separate[w]) >= cutoff
+            }
+            correct = predicted = gold = exact = 0
+            for words, expected, raw in samples:
+                tokens = merge_phrases(raw, phrases)
+                actual = boundaries(tokens)
+                correct += len(expected & actual)
+                predicted += len(actual)
+                gold += len(expected)
+                exact += tokens == words
+            precision = correct / predicted if predicted else 0
+            recall = correct / gold if gold else 0
+            f1 = 2 * correct / (predicted + gold) if predicted + gold else 0
+            writer.writerow([cutoff, len(phrases), exact, precision, recall, f1])
+            if f1 > best_f1:
+                best_f1 = f1
+                best = phrases
+    return sorted(best)
+
+
 def run_training_and_tuning(
     processed_dir: Path,
     models_dir: Path,
@@ -299,6 +356,7 @@ def run_training_and_tuning(
         A=A,
         B=B,
         best_cfg={
+            "phrases": select_phrases(train_sentences, val_sentences, known_words, hmm_dir / "boundaries.csv"),
             "unk_mode": best_row["unk_mode"],
             "k": best_row["k"],
             "alpha": best_row["alpha"],

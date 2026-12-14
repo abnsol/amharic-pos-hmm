@@ -62,7 +62,7 @@ Unknown tokens make up 36.34% of the [manual GPAC sample](../gpac/gpac_manual_ev
 - **Sentence:** `በአሁኑ ወቅት ያለው ሁኔታ ቀደም ሲል ባስቀመጥነው እቅዳችን ላይ ከፍተኛ ለውጥ ነው ያመጣው ።`
 - **Target word:** `ቀደም` (known word, position 5)
 - **Gold tag:** `ADV` | **Predicted tag:** `V`
-- **Likely cause:** [WIC training](../../data/processed/train.tsv) records `ቀደም ሲል` as one token 75 times. In GPAC the words are separate, so the model looks up `ቀደም` alone. Its standalone training examples favor `V` (24) over `ADV` (6).
+- **Likely cause:** [WIC training](../../data/processed/train.tsv) records `ቀደም ሲል` as one token 75 times. In the fixed manual GPAC annotations the words are separate, so the model looks up `ቀደም` alone. Its standalone training examples favor `V` (24) over `ADV` (6).
 
 ---
 
@@ -83,5 +83,5 @@ The accuracy criterion selected 0.001 by just three correct tokens over 0.0001. 
 
 ## Concrete Improvement Suggestions
 1. Test additional verb prefix and suffix combinations against `morph14` on validation, checking both unknown accuracy and rare-tag F1.
-2. Identify multiword expressions from training alone and measure both correct and incorrect merges on validation before changing raw tokenization. Preserve gold boundaries for scoring.
+2. Investigate the remaining missed and incorrect merges in the [validation boundary results](../hmm/boundaries.csv). Preserve gold boundaries for scoring.
 3. In future work beyond the required first-order HMM, compare an interpolated trigram model with the same vocabulary and emissions to isolate the effect of longer tag history.

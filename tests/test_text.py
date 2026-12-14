@@ -2,8 +2,7 @@ import unittest
 from pathlib import Path
 
 from gui.tagger import LoadedPOSTagger
-
-from text_norm import tokenize_raw_sentence
+from text_norm import merge_phrases, tokenize_raw_sentence
 
 
 class TokenizerTests(unittest.TestCase):
@@ -14,8 +13,15 @@ class TokenizerTests(unittest.TestCase):
     def test_abbreviations_and_spelling(self):
         self.assertEqual(tokenize_raw_sentence("ዶ/ር አበበ ዓ.ም. ፡፡"), ["ዶ/ር", "አበበ", "አ.ም.", "።"])
 
+    def test_longest_phrase_wins(self):
+        words = ["ኤች", "አይ", "ቪ", "ኤድስ", "።"]
+        phrases = {"ኤች አይ ቪ", "ኤች አይ ቪ ኤድስ"}
+        self.assertEqual(merge_phrases(words, phrases), ["ኤች አይ ቪ ኤድስ", "።"])
+
     def test_sentences_decode_independently(self):
         tagger = LoadedPOSTagger(Path(__file__).resolve().parents[1] / "models")
+        phrase = tagger.tag_text("በአዲስ አበባ።")["tokens"][0]
+        self.assertEqual(phrase["word"], "በአዲስ አበባ")
         first, second = "ልጁ መጣ።", "የመንዲ-አሶሳ የዲዛይን ክለሳ ስራ ተጠናቋል።"
         a, b = tagger.tag_sentence(first), tagger.tag_sentence(second)
         both = tagger.tag_text(first + " " + second)
