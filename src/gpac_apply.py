@@ -9,12 +9,11 @@ from pathlib import Path
 
 from sklearn.metrics import cohen_kappa_score, f1_score
 
-from text_norm import normalize_token, tokenize_raw_sentence
+from text_norm import normalize_token, raw_sentences
 from viterbi import load_saved_model, viterbi_decode
 
 DEFAULT_SEED = 42
 ETHIOPIC_CHAR_RE = re.compile(r"[\u1200-\u137f]")
-SENT_SPLIT_RE = re.compile(r"(?<=[።!?])\s*|[\r\n]+")
 
 
 def is_clean_amharic_sentence(tokens: list[str], min_len: int = 6, max_len: int = 35) -> bool:
@@ -31,6 +30,11 @@ def is_clean_amharic_sentence(tokens: list[str], min_len: int = 6, max_len: int 
         return False
     ethiopic_count = sum(1 for tok in non_punc if ETHIOPIC_CHAR_RE.search(tok))
     return (ethiopic_count / len(non_punc)) >= 0.80
+
+
+def sentence_key(words) -> str:
+    """Match the same normalized text even when gold and raw token boundaries differ."""
+    return "".join(words).replace(" ", "")
 
 
 def load_manual_sentences(manual_tsv: Path, tags: list[str]) -> dict[int, list[tuple[str, str, str, str]]]:
@@ -52,14 +56,14 @@ def load_manual_sentences(manual_tsv: Path, tags: list[str]) -> dict[int, list[t
     if len(sentences) != 25:
         raise ValueError(f"Expected exactly 25 annotated GPAC sentences, found {len(sentences)}")
     # Compare normalized words, not IDs or labels, so both scoring and sampling reject duplicates.
-    if len({tuple(row[0] for row in rows) for rows in sentences.values()}) != len(sentences):
+    if len({sentence_key(row[0] for row in rows) for rows in sentences.values()}) != len(sentences):
         raise ValueError("Duplicate sentences in the manual GPAC evaluation")
     return sentences
 
 
 def sample_gpac_sentences(
     gpac_path: Path,
-    reserved: set[tuple[str, ...]],
+    reserved: set[str],
     n_app: int = 500,
     seed: int = DEFAULT_SEED,
     n_chunks: int = 50,
@@ -67,7 +71,7 @@ def sample_gpac_sentences(
 ) -> tuple[list[list[str]], dict[str, int]]:
     """Sample automatic examples without reusing the manually labeled sentences."""
     file_size = gpac_path.stat().st_size
-    seen: set[tuple[str, ...]] = set()
+    seen: set[str] = set()
     pool: list[list[str]] = []
     candidates_scanned = 0
 
@@ -86,15 +90,11 @@ def sample_gpac_sentences(
                 continue
             trimmed = text[first_end + 1 : last_end + 1]
 
-            for seg in SENT_SPLIT_RE.split(trimmed):
-                seg = seg.strip()
-                if not seg:
-                    continue
+            for tokens in raw_sentences(trimmed):
                 candidates_scanned += 1
-                tokens = tokenize_raw_sentence(seg)
                 if not is_clean_amharic_sentence(tokens):
                     continue
-                key = tuple(tokens)
+                key = sentence_key(tokens)
                 if key not in seen:
                     seen.add(key)
                     pool.append(tokens)
@@ -106,8 +106,8 @@ def sample_gpac_sentences(
 
     random.Random(seed).shuffle(pool)
     # Keep existing demo IDs stable: replace only overlaps with the next eligible sentences.
-    replacements = (s for s in pool[n_app:] if tuple(s) not in reserved)
-    app_sentences = [next(replacements) if tuple(s) in reserved else s for s in pool[:n_app]]
+    replacements = (s for s in pool[n_app:] if sentence_key(s) not in reserved)
+    app_sentences = [next(replacements) if sentence_key(s) in reserved else s for s in pool[:n_app]]
 
     extraction_info = {
         "gpac_file_bytes": file_size,
@@ -134,7 +134,7 @@ def run_gpac_application(
     unk_mode = str(meta["unk_mode"])
 
     manual = load_manual_sentences(gpac_dir / "gpac_manual_25.tsv", tags)
-    reserved = {tuple(row[0] for row in rows) for rows in manual.values()}
+    reserved = {sentence_key(row[0] for row in rows) for rows in manual.values()}
     app_sents, extraction_info = sample_gpac_sentences(gpac_path, reserved)
 
     total_tokens = 0

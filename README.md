@@ -64,7 +64,7 @@ In [results.json](outputs/evaluation/results.json), `by_training_frequency` comp
     ```bash
     python src/gui/tagger.py --gui
     ```
-    Select any of the five examples, or enter an Amharic sentence and press **Tag sentence** (Ctrl/⌘ + Enter). Each word sits above its predicted WIC tag. A sand-colored dot marks unknown words. Expand **Viterbi path** to see the exact `<UNK_…>` mappings, previous tags and log scores.
+    Select any of the five examples, or enter an Amharic sentence and press **Tag text** (Ctrl/⌘ + Enter). Each word sits above its predicted WIC tag. A sand-colored dot marks unknown words. Expand **Viterbi path** to see the exact `<UNK_…>` mappings, previous tags and log scores. Each sentence starts at `START` and the overall log score sums the individual sentence scores.
 
     The GUI works offline. 
   - Single sentence from CLI:

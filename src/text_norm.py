@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import MutableMapping
+from typing import Iterator, MutableMapping
 
 UNK_TOKEN = "<UNK>"
 SURFACE_UNK_BUCKETS = (
@@ -165,3 +165,16 @@ def tokenize_raw_sentence(text: str) -> list[str]:
     """Keep abbreviations and numbers intact and detach surrounding punctuation."""
     prepared = re.sub(r"፡\s*፡", "።", text)
     return [word for token in _TOKENIZER_RE.findall(prepared) if (word := normalize_token(token))]
+
+
+def raw_sentences(text: str) -> Iterator[list[str]]:
+    """Split after tokenization so decimal points and abbreviations stay internal."""
+    for line in text.splitlines():
+        words = tokenize_raw_sentence(line)
+        start = 0
+        for i, word in enumerate(words, 1):
+            if word in {"።", "!", "?", "."}:
+                yield words[start:i]
+                start = i
+        if start < len(words):
+            yield words[start:]
