@@ -155,38 +155,13 @@ def map_unknown_token(word: str, mode: str = "single") -> str:
     raise ValueError(f"Unknown unk_mode: {mode!r}")
 
 
-_GLUED_DATE_RE = r"[^\s።፣፤፡?!\"'“”()\[\]{}<>/;,]*[0-9\u1369-\u137c]+ዓ/ም\.?"
-_ABBREV_RE = r"(?:እ\.ኤ\.አ\.?|እ\.አ\.አ\.?|ዓ[./]ም\.?|አ\.ም\.?|አ/አ|ዶ/ር|ት/ቤት|ጠ/ሚ)"
-_DECIMAL_WORD_RE = r"[^\s።፣፤፡?!\"'“”()\[\]{}<>/]*[0-9]+\.[0-9]+[^\s።፣፤፡?!\"'“”()\[\]{}<>/]*"
-_PUNC_TOKEN_RE = r"[።፣፤፡?!\"'“”()\[\]{}<>/;,]"
-_WORD_RE = r"[^\s።፣፤፡?!\"'“”()\[\]{}<>/;,]+"
-
-_TOKENIZER_RE = re.compile(
-    rf"{_GLUED_DATE_RE}|{_ABBREV_RE}|{_DECIMAL_WORD_RE}|{_PUNC_TOKEN_RE}|{_WORD_RE}",
-    re.UNICODE,
-)
+_ABBREV_RE = r"(?:እ\.ኤ\.አ\.?|እ\.አ\.አ\.?|[ዓአ][./]ም\.?|አ/አ|ዶ/ር|ት/ቤት|ጠ/ሚ)(?!\w)"
+# Keep a dot or slash inside numbers, including prefixed dates such as በ1993/94.
+_WORD_RE = r"""(?:[^\s።፣፤፡?!"'“”()\[\]{}<>/;,.]|(?<=\d)[./](?=\d))+"""
+_TOKENIZER_RE = re.compile(rf"\w*[0-9፩-፼][ዓአ]/ም\.?|{_ABBREV_RE}|{_WORD_RE}|\S")
 
 
 def tokenize_raw_sentence(text: str) -> list[str]:
-    """Tokenize a raw Amharic sentence into WIC-style tokens and apply normalization."""
-    prepared = re.sub(r"፡\s*፡", "።", text.strip())
-    raw_tokens = _TOKENIZER_RE.findall(prepared)
-    tokens: list[str] = []
-    for tok in raw_tokens:
-        # Detach sentence-final ASCII period only when it is not an abbreviation or decimal.
-        if (
-            len(tok) > 1
-            and tok.endswith(".")
-            and not re.fullmatch(_ABBREV_RE, tok)
-            and not re.search(r"\.[0-9]", tok)
-        ):
-            head = normalize_token(tok[:-1])
-            if head:
-                tokens.append(head)
-            tokens.append(".")
-            continue
-
-        norm = normalize_token(tok)
-        if norm:
-            tokens.append(norm)
-    return tokens
+    """Keep abbreviations and numbers intact and detach surrounding punctuation."""
+    prepared = re.sub(r"፡\s*፡", "።", text)
+    return [word for token in _TOKENIZER_RE.findall(prepared) if (word := normalize_token(token))]
