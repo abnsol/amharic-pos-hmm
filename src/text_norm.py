@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Iterator, MutableMapping
+from functools import lru_cache
+from typing import AbstractSet, Iterator, MutableMapping
 
 UNK_TOKEN = "<UNK>"
 SURFACE_UNK_BUCKETS = (
@@ -165,11 +166,16 @@ _WORD_RE = r"""(?:[^\s፠-፨?!"'“”‘’«»()\[\]{}<>/;,.]|(?<=\d)[./](?=\
 _TOKENIZER_RE = re.compile(rf"\w*[0-9፩-፼][ዓአ][./]ም\.?|{_ABBREV_RE}|{_DOTTED_RE}|{_WORD_RE}|\S")
 
 
-def merge_phrases(words: list[str], phrases: set[str]) -> list[str]:
+@lru_cache(maxsize=1)
+def _phrase_width(phrases: frozenset[str]) -> int:
+    return max(phrase.count(" ") for phrase in phrases) + 1
+
+
+def merge_phrases(words: list[str], phrases: AbstractSet[str]) -> list[str]:
     """Greedy longest match among multiword observations retained by the HMM."""
     if not phrases:
         return words
-    width = max(phrase.count(" ") for phrase in phrases) + 1
+    width = _phrase_width(frozenset(phrases))
     merged = []
     i = 0
     while i < len(words):

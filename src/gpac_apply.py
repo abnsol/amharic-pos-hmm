@@ -154,7 +154,7 @@ def run_gpac_application(
     reserved = {tuple(row[0] for row in rows) for rows in manual.values()}
     app_sents, extraction_info = sample_gpac_sentences(gpac_path, reserved)
 
-    phrases = set(meta.get("phrases", []))
+    phrases = frozenset(meta.get("phrases", []))
     total_tokens = 0
     unk_tokens = 0
     unk_bucket_counts: Counter[str] = Counter()

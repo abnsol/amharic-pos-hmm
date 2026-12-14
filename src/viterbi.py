@@ -285,8 +285,9 @@ def run_viterbi_demos(
         "ሰውሰራሽ አስተውሎት በዘመናዊው አለም ፈጣን ለውጥ እያመጣ ይገኛል ።",
     ]
     demo_outputs = []
+    phrases = frozenset(meta.get("phrases", []))
     for raw_sent in demo_inputs:
-        tokens = merge_phrases(tokenize_raw_sentence(raw_sent), set(meta.get("phrases", [])))
+        tokens = merge_phrases(tokenize_raw_sentence(raw_sent), phrases)
         pred, log_p, trace = viterbi_decode(
             tokens, tags, arrays["log_pi"], arrays["log_A"], arrays["log_B"],
             word_to_id, unk_mode=unk_mode, return_trace=True,

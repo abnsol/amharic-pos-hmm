@@ -271,17 +271,17 @@ def select_phrases(train, validation, known_words, output: Path) -> list[str]:
         for _, words, _ in validation
     ]
     split_errors = sum(len(segments) != 1 for _, _, segments in samples)
-    best = set()
+    best = frozenset()
     best_f1 = -1
     with output.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh, lineterminator="\n")
         writer.writerow(["min_share", "phrases", "exact_sentences", "precision", "recall", "f1",
                          "tokens", "unknown_tokens", "segmentation_errors"])
         for cutoff in (None, 1.0, 0.75, 0.5, 0.25, 0.0):
-            phrases = {
+            phrases = frozenset(
                 w for w, n in joined.items()
                 if cutoff is not None and n / (n + separate[w]) >= cutoff
-            }
+            )
             correct = predicted = gold = exact = total = unknown = 0
             for words, expected, segments in samples:
                 tokens = [w for segment in segments for w in merge_phrases(segment, phrases)]

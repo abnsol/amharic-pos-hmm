@@ -31,7 +31,7 @@ class LoadedPOSTagger:
     def __init__(self, models_dir: Path) -> None:
         self.tags, self.word_to_id, self.meta, self.arrays = load_saved_model(models_dir)
         self.unk_mode = str(self.meta["unk_mode"])
-        self.phrases = set(self.meta.get("phrases", []))
+        self.phrases = frozenset(self.meta.get("phrases", []))
         self.tag_to_id = {t: i for i, t in enumerate(self.tags)}
 
     def tag_text(self, text: str) -> dict[str, object]:
