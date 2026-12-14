@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amharic HMM + Viterbi POS Tagger</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --ink: #16202a;
+      --muted: #5b6877;
+      --border: #dce3ec;
+      --accent: #1d4ed8;
+      --unk-bg: #fff1f2;
+      --unk-border: #e11d48;
+      --unk-text: #9f1239;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Kefa", "Noto Sans Ethiopic", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+    .container { max-width: 960px; margin: 32px auto; padding: 0 20px; }
+    header { margin-bottom: 20px; }
+    h1 { margin: 0 0 6px; font-size: 1.7rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; margin: 0; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+    textarea {
+      width: 100%;
+      min-height: 86px;
+      padding: 12px;
+      font-size: 1.15rem;
+      font-family: inherit;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      resize: vertical;
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; align-items: center; }
+    button {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    button.preset { font-size: 0.85rem; padding: 6px 10px; background: #f8fafc; }
+    button:hover { opacity: 0.92; }
+    .stats { display: flex; flex-wrap: wrap; gap: 18px; font-size: 0.92rem; color: var(--muted); margin-bottom: 14px; }
+    .stats strong { color: var(--ink); }
+    .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+    .chip {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      min-width: 68px;
+    }
+    .chip.unk {
+      background: var(--unk-bg);
+      border-color: var(--unk-border);
+    }
+    .word { font-size: 1.15rem; font-weight: 600; }
+    .tag {
+      margin-top: 4px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: #fff;
+      background: #334155;
+    }
+    .tag.fam-noun { background: #1d4ed8; }
+    .tag.fam-verb { background: #0f766e; }
+    .tag.fam-adj  { background: #7c3aed; }
+    .tag.fam-num  { background: #b45309; }
+    .tag.fam-func { background: #475569; }
+    .tag.fam-punc { background: #64748b; }
+    .unk-badge {
+      margin-top: 4px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--unk-text);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 10px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; font-weight: 600; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Amharic POS Tagger (Supervised HMM + Viterbi)</h1>
+      <p class="subtitle" id="modelInfo">Loading saved model metadata...</p>
+    </header>
+
+    <div class="card">
+      <textarea id="inputText" placeholder="የአማርኛ ዓረፍተ ነገር ያስገቡ (ለምሳሌ፡ ኢትዮጵያ በአፍሪካ ቀንድ ትገኛለች።)"></textarea>
+      <div class="controls">
+        <button class="primary" onclick="tagText()">Tag Sentence</button>
+        <span style="color: var(--muted); font-size: 0.85rem;">Non-WIC demos:</span>
+        <div id="presets" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+      </div>
+    </div>
+
+    <div class="card hidden" id="resultsCard">
+      <div class="stats" id="statsBar"></div>
+      <div class="chips" id="chipsBox"></div>
+
+      <details style="margin-top: 18px;">
+        <summary style="cursor: pointer; font-weight: 600; font-size: 0.92rem;">Viterbi Step-by-Step Trace</summary>
+        <table>
+          <thead>
+            <tr>
+              <th>Step</th>
+              <th>Word</th>
+              <th>Mapped Token</th>
+              <th>Predicted Tag</th>
+              <th>V<sub>i</sub>(t*) Log Score</th>
+              <th>Backpointer (prev tag)</th>
+            </tr>
+          </thead>
+          <tbody id="traceBody"></tbody>
+        </table>
+      </details>
+    </div>
+  </div>
+
+  <script>
+    const DEMOS = [
+      "ሰውሰራሽ አስተውሎት በዘመናዊው አለም ፈጣን ለውጥ እያመጣ ይገኛል።",
+      "ተማሪዎቹ ጠዋት ወደ ዩኒቨርሲቲ ቤተመጻህፍት ሄዱ።",
+      "አዲሱ የቴክኖሎጂ ስልጠና ከ350 በላይ ወጣቶችን ተጠቃሚ አድርጓል።",
+      "ዛሬ ጠዋት በአዲስ አበባ ከባድ ዝናብ ዘነበ።",
+      "ኢትዮጵያዊው አትሌት በ2025 ዓ.ም በማራቶን ውድድር አሸነፈ!"
+    ];
+
+    function tagFamilyClass(tag) {
+      if (tag === "PUNC") return "fam-punc";
+      if (tag.startsWith("N") && !tag.startsWith("NUM")) return "fam-noun";
+      if (tag.startsWith("V") || tag === "AUX") return "fam-verb";
+      if (tag.startsWith("ADJ") || tag === "ADV") return "fam-adj";
+      if (tag.startsWith("NUM")) return "fam-num";
+      return "fam-func";
+    }
+
+    async function init() {
+      const box = document.getElementById("presets");
+      DEMOS.forEach((s, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "preset";
+        btn.textContent = `Demo ${idx + 1}`;
+        btn.title = s;
+        btn.onclick = () => {
+          document.getElementById("inputText").value = s;
+          tagText();
+        };
+        box.appendChild(btn);
+      });
+
+      const res = await fetch("/api/meta");
+      const meta = await res.json();
+      document.getElementById("modelInfo").textContent =
+        `Loaded from disk (no retraining) | ${meta.num_tags} WIC tags | ` +
+        `${meta.vocab_size_known.toLocaleString()} known words | ` +
+        `unk=${meta.unk_mode}, k=${meta.k}, alpha=${meta.alpha}`;
+
+      document.getElementById("inputText").value = DEMOS[0];
+      await tagText();
+    }
+
+    async function tagText() {
+      const text = document.getElementById("inputText").value.trim();
+      if (!text) return;
+      const res = await fetch("/api/tag", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text })
+      });
+      const data = await res.json();
+
+      const card = document.getElementById("resultsCard");
+      card.classList.remove("hidden");
+      document.getElementById("statsBar").innerHTML =
+        `<span>Tokens: <strong>${data.tokens.length}</strong></span>` +
+        `<span>Unknown (&lt;UNK&gt;): <strong>${data.unk_count}</strong></span>` +
+        `<span>Viterbi Log Score: <strong>${data.log_prob.toFixed(4)}</strong></span>`;
+
+      const chips = document.getElementById("chipsBox");
+      chips.innerHTML = "";
+      const tbody = document.getElementById("traceBody");
+      tbody.innerHTML = "";
+
+      data.tokens.forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = "chip" + (item.is_unk ? " unk" : "");
+        div.innerHTML =
+          `<span class="word">${item.word}</span>` +
+          `<span class="tag ${tagFamilyClass(item.tag)}">${item.tag}</span>` +
+          (item.is_unk ? `<span class="unk-badge">UNK: ${item.mapped_token}</span>` : "");
+        chips.appendChild(div);
+
+        const tr = document.createElement("tr");
+        tr.innerHTML =
+          `<td>${idx + 1}</td>` +
+          `<td><strong>${item.word}</strong></td>` +
+          `<td>${item.is_unk ? item.mapped_token : "known"}</td>` +
+          `<td><strong>${item.tag}</strong></td>` +
+          `<td>${item.v_score.toFixed(4)}</td>` +
+          `<td>${item.backpointer}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
