@@ -200,10 +200,11 @@ def save_training_deliverables(
 
     # 2. A |T| x |T| matrix CSV and heatmap
     with (hmm_dir / "A_matrix.csv").open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.writer(fh)
+        writer = csv.writer(fh, lineterminator="\n")
         writer.writerow(["Prev \\ Next"] + tags)
-        for i, prev_tag in enumerate(tags):
-            writer.writerow([prev_tag] + [f"{A[i, j]:.6f}" for j in range(len(tags))])
+        # Six decimal places would turn some smoothed probabilities into zeros.
+        for prev_tag, row in zip(tags, A):
+            writer.writerow([prev_tag, *row])
 
     fig, ax = plt.subplots(figsize=(14, 11))
     sns.heatmap(
@@ -228,10 +229,11 @@ def save_training_deliverables(
 
     # 3. Top-10 observed words per tag in B (full B is stored in models/hmm_model.npz)
     with (hmm_dir / "B_top_words.csv").open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.writer(fh)
-        writer.writerow(["Tag", "Total Tag Count", "Top Observed Words (word: count | prob)"])
+        writer = csv.writer(fh, lineterminator="\n")
+        writer.writerow(["Tag", "Total Tag Count", "Top Observed Words (count, probability)"])
         for t_idx, tag in enumerate(tags):
-            row_probs = B[t_idx]
+            # Reserved unknown buckets come after the actual words in the vocabulary.
+            row_probs = B[t_idx, :len(known_words)]
             observed_ids = [int(i) for i in np.argsort(-row_probs) if c_emit[t_idx, i] > 0][:10]
             top_str = "; ".join(
                 f"{vocab[w_id]} ({int(c_emit[t_idx, w_id])}, {row_probs[w_id]:.4f})"
