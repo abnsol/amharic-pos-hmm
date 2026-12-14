@@ -125,8 +125,8 @@
     "single_long_val_sentence": {
       "sentence_id": 581,
       "length_tokens": 61,
-      "raw_probability_product": 3.0299087426166902e-201,
-      "log_space_score": -461.71107119068387
+      "raw_probability_product": 4.180814005243066e-189,
+      "log_space_score": -433.75807661020053
     },
     "compound_long_sentence_underflow": {
       "synthetic": true,
@@ -136,13 +136,13 @@
       ],
       "length_tokens": 110,
       "raw_probability_product": 0.0,
-      "log_space_score": -838.8820068160834
+      "log_space_score": -781.9788863098942
     }
   },
   "three_amharic_sentences": [
     {
       "sentence": "ኢትዮጵያ በአፍሪካ ቀንድ ትገኛለች ።",
-      "log_prob": -33.0516477342382,
+      "log_prob": -32.39883082371834,
       "tokens": [
         {
           "word": "ኢትዮጵያ",
@@ -166,7 +166,7 @@
           "word": "ትገኛለች",
           "tag": "V",
           "is_unk": true,
-          "mapped_token": "<UNK_OTHER>"
+          "mapped_token": "<UNK_FAMILY_V>"
         },
         {
           "word": "።",
@@ -178,7 +178,7 @@
     },
     {
       "sentence": "ተማሪዎቹ ትምህርት ቤት ሄዱ ።",
-      "log_prob": -29.98376416375762,
+      "log_prob": -29.33108967957079,
       "tokens": [
         {
           "word": "ተማሪዎቹ",
@@ -202,7 +202,7 @@
           "word": "ሄዱ",
           "tag": "V",
           "is_unk": true,
-          "mapped_token": "<UNK_OTHER>"
+          "mapped_token": "<UNK_FAMILY_V>"
         },
         {
           "word": "።",
@@ -214,25 +214,25 @@
     },
     {
       "sentence": "ሰውሰራሽ አስተውሎት በዘመናዊው አለም ፈጣን ለውጥ እያመጣ ይገኛል ።",
-      "log_prob": -50.65309878619929,
+      "log_prob": -54.704482768366695,
       "tokens": [
         {
           "word": "ሰውሰራሽ",
-          "tag": "N",
+          "tag": "ADJ",
           "is_unk": true,
-          "mapped_token": "<UNK_OTHER>"
+          "mapped_token": "<UNK_FAMILY_ADJ>"
         },
         {
           "word": "አስተውሎት",
           "tag": "N",
           "is_unk": true,
-          "mapped_token": "<UNK_OTHER>"
+          "mapped_token": "<UNK_FAMILY_N>"
         },
         {
           "word": "በዘመናዊው",
-          "tag": "NP",
+          "tag": "ADJP",
           "is_unk": true,
-          "mapped_token": "<UNK_PREP>"
+          "mapped_token": "<UNK_FAMILY_ADJP>"
         },
         {
           "word": "አለም",
@@ -254,9 +254,9 @@
         },
         {
           "word": "እያመጣ",
-          "tag": "N",
+          "tag": "V",
           "is_unk": true,
-          "mapped_token": "<UNK_OTHER>"
+          "mapped_token": "<UNK_FAMILY_V>"
         },
         {
           "word": "ይገኛል",
