@@ -112,39 +112,47 @@ $$B_\alpha(t, w) = \frac{C(t, w) + \alpha}{C(t) + \alpha(|V| + |U|)}$$
 Here $|T| = 31$, $|V|$ counts distinct training words occurring more than $k$ times, and $|U|$ counts the reserved unknown-word symbols. The selected model has 7,978 known words and 32 reserved symbols, so each row of $B$ covers 8,010 observations.
 
 ### 4.2 Unknown-Word Handling & Validation Tuning
-We replace each training word occurring at most $k$ times with one unknown-word symbol. At inference, we apply the same mapping to any word outside the retained vocabulary. We compared five mappings: one `<UNK>` symbol (`single`), six surface classes (`surface6`), two sets of Amharic spelling rules (`morph14` and `morph25`), and a learned mapping (`family`).
+We used **Morph25 with learned affixes and word families**. The saved model calls this mapping `family`. Words seen at least three times in training keep their own emission entries. For rarer words and words never seen in training, the model combines a Morph25 class with evidence from the word’s spelling and related training forms. It then selects **one** observation for the HMM.
 
-The `morph14` strategy uses the following classes:
-- **Numerals and punctuation:** An unknown token containing an ASCII digit or Ethiopic numeral maps to `<UNK_NUM>`, including mixed forms such as `88ኛ`. If it starts with `በ`, `ለ`, `ከ`, `የ`, `እስከ`, `ወደ` or `ስለ`, it maps to `<UNK_NUMP>` instead (e.g. `ከ350`). Punctuation-only and symbol-only tokens map to `<UNK_PUNC>`.
-- **Relative & prepositional buckets:** `<UNK_YE_VREL>` (`የሚ/የማይ/የም-` relative verbs), `<UNK_YE>` (`የተ/የ-` genitives), `<UNK_PREP_CONJ>` (`በ/ለ/ከ/እስከ/ወደ` + `-ና/-ም`), `<UNK_PREP_VP>` (`በ/ለ/ከ` + `ሚ/ማይ/ተ-`), `<UNK_PREP>` (other prepositional prefixes).
-- **Subordinate verbs, verbal nouns & suffixes:** `<UNK_SUB_VP>` (`ስለ/እየ/እንድ/እንዲ/እንደ/ሊ/ሲ/ቢ/ካል/ባል/ሳል/ላል/አይ/አል-`), `<UNK_VN>` (`መ/ማ-` infinitives excluding `-ነት/-ዊ`), `<UNK_CONJ_SUFF>` (`-ና/-ም`), `<UNK_PLUR_N>` (`-ኦች/-ዎች`), `<UNK_VSUFF>` (`-ዋል/-አል/-አች/-ችው`), and `<UNK_OTHER>`.
+#### Morph25 spelling rules
 
-The [`morph25` rules](../src/unknown.py) refine these 14 classes and add 11 more. They consider combinations of prefixes and endings as well as approximate vowel patterns in Ethiopic characters. For example, a word starting with `አይ-` and ending in `-ም` suggests a negative verb. The final `-ም` alone would not distinguish it from a noun with an attached conjunction.
+[Morph25](../src/unknown.py) groups words into **25 classes** based on prefixes, endings and vowel patterns. These classes describe how a word looks, not its final POS tag. When patterns overlap, the order of the rules matters. For example, `አይገኝም` matches the negative verb pattern `አይ…ም` before the general rule for words ending in `ም`.
 
-#### Learning from affixes and related words
+- **Numbers and punctuation (3):** `<UNK_NUM>` covers tokens containing an ASCII digit or Ethiopic numeral, including mixed forms such as `88ኛ`. If the token starts with `በ`, `ለ`, `ከ`, `የ`, `እስከ`, `ወደ` or `ስለ`, it gets `<UNK_NUMP>` instead (e.g. `ከ350`). Tokens made up of punctuation or symbols get `<UNK_PUNC>` (e.g. `።`).
+- **Relative and prepositional forms (4):** `<UNK_YE_VREL>` marks relative-verb patterns such as `የሚ-`, `የማይ-` and `የተ-` (e.g. `የሚገኙ`), while `<UNK_YE>` covers other `የ-` forms such as `የልማት`. Other prefixed forms are divided into verb-like `<UNK_PREP_VP>` (`በሚገኙ`) and general `<UNK_PREP>` (`ከምቹ`).
+- **Verb forms (7):** `<UNK_SUB_VP>` covers subordinate patterns (`ሲሆን`), `<UNK_PROGRESSIVE>` progressive forms (`እየተሰራ`), `<UNK_VN>` verbal nouns (`መስጠት`) and `<UNK_GERUND>` gerund-like endings (`ጀምሮ`). `<UNK_VSUFF>` covers verb endings and negative forms (`አይገኝም`). `<UNK_YI>` and `<UNK_YA>` capture remaining `ይ-` and `ያ-` patterns (`ይሰጥ`, `ያለው`).
+- **Adjective forms (4):** `<UNK_ADJ>` and `<UNK_ADJP>` distinguish endings such as `-ዊ` or `-ዊው` without and with a prefix (`ዘመናዊ`, `በዘመናዊ`). With `-ዊና`, the corresponding classes are `<UNK_ADJC>` (`ዘመናዊና`) and `<UNK_ADJPC>` (`በዘመናዊና`).
+- **Attached conjunctions (5):** `<UNK_VERB_CONJ>` covers verb-like forms ending in `-ና` or `-ም` (`የሚገኙትና`). For other patterns, `<UNK_CONJ_SUFF>` and `<UNK_PREP_CONJ>` distinguish `ልማትና` from `የልማትና`. The corresponding classes for `-ም` are `<UNK_M>` (`ህዝብም`) and `<UNK_PREP_M>` (`በዚህም`).
+- **Plurals and other forms (2):** `<UNK_PLUR_N>` covers plural patterns such as `-ኦች` and `-ዎች` (`ስራዎች`). `<UNK_OTHER>` is the fallback (`ልማት`).
 
-Two ideas informed this design. [Brants (2000), §2.3](https://aclanthology.org/A00-1031.pdf#page=2) uses endings of infrequent words to estimate how unknown words behave. [Mikheev (1997), §3.1](https://aclanthology.org/J97-3003.pdf#page=7) learns affix rules from pairs of related dictionary entries. We adapted these ideas to Amharic. The Morph25 rules, support threshold and scoring weights below are our choices, not parameters taken from either paper.
+#### How the learned mapping uses Morph25
 
-We encountered `ከምቹ` in validation sentence 5 but not in training. Removing `ከ-` gives `ምቹ`, tagged `ADJ` 20 times and `N` five times in training. The `family` mapping uses the most frequent tag of this related form as a clue. It also checks forms obtained by adding or exchanging affixes or changing the final vowel. We neither split the original token nor look up its own tag to classify it.
+The `family` mapping uses the Morph25 class as one clue. From the tagged training words, it learns which tags tend to occur with each class, prefix, suffix and syllable pattern. We use prefixes and suffixes of one to three characters, always shorter than the word itself. We also look for related words in the training vocabulary by adding, removing or exchanging affixes or changing the final vowel.
 
-This is a supervised extension of the surface rules. Each distinct training form, including rare forms, contributes one vote in proportion to its tag counts. For `ምቹ` that means 0.8 for `ADJ` and 0.2 for `N`. We collect votes for the Morph25 class, one- to three-character prefixes and suffixes shorter than the word, syllable patterns and related-form features. We retain features supported by at least five distinct training forms.
+Consider `ከምቹ` in validation sentence 5. It never appeared in training. Morph25 assigns `<UNK_PREP>` because of `ከ-`. Removing that prefix reveals `ምቹ`, which appeared 20 times as `ADJ` and five times as `N`. The mapper uses the relative’s most frequent tag, `ADJ`, as another clue and selects `<UNK_FAMILY_ADJP>`. Viterbi then predicts `ADJP` in this sentence. We keep `ከምቹ` as one token throughout.
+
+Each distinct training form, including rare forms, contributes one vote to each of its features, divided according to its observed tags. For `ምቹ` that means 0.8 for `ADJ` and 0.2 for `N`. We retain features supported by at least five distinct training forms.
 
 For a candidate class indexed by tag $t$, let $p_t$ be its share of training-form votes after adding one vote per tag, and $v_{f,t}$ the votes for $t$ among forms with feature $f$. The class score is
 
 $$s_t(w) = 3\ln p_t + \sum_{f \in F(w)} \lambda_f \ln\left(1 + \frac{v_{f,t}}{3p_t}\right).$$
 
-Here $F(w)$ contains the retained features of the word. Features marked `relative` have weight 1.5; the others have weight 1. These weights and the factor 3 are heuristics for grouping words, not the HMM smoothing parameter. The highest score selects one of 31 class symbols, such as `<UNK_FAMILY_N>`. Punctuation has a separate `<UNK_PUNC>` symbol. The class name is **not a forced tag**: each token contributes one emission count under its gold tag in training, and Viterbi still considers all 31 tags at inference.
+Here $F(w)$ contains the retained features. We give features marked `relative` a weight of 1.5 and all others a weight of 1. These weights and the factor 3 are choices for grouping words, not the HMM smoothing parameter.
 
-**Selected validation results (11 of 50 combinations).** The table includes the best setting for each mapping. The [full validation results](../outputs/hmm/validation_tuning.csv) cover 5 smoothing values × 2 thresholds × 5 mappings. Macro F1 averages over all 31 WIC tags.
+**From 25 spelling classes to 32 unknown symbols.** For each word outside the retained vocabulary, the highest score selects one of 31 tag-based symbols. Punctuation goes directly to `<UNK_PUNC>`. These 32 symbols occupy the unknown-word columns of the emission matrix. Their names do not force a tag. For instance, in validation sentence 7, `ተወልደ` mapped to `<UNK_FAMILY_V>`, but Viterbi correctly chose `N`. Each training token contributes one emission count under its gold tag, and Viterbi still considers all 31 tags.
+
+Two ideas informed this design. [Brants (2000), §2.3](https://aclanthology.org/A00-1031.pdf#page=2) uses endings of infrequent words to estimate how unknown words behave. [Mikheev (1997), §3.1](https://aclanthology.org/J97-3003.pdf#page=7) learns affix rules from pairs of related dictionary entries. We adapted these ideas to Amharic. The Morph25 rules, support threshold and scoring weights are our choices, not parameters taken from either paper.
+
+**Selected validation results (11 of 50 combinations).** The table shows all ten settings for Morph25 with learned affixes and word families (`family`), plus Morph25 alone (`morph25`) at the selected threshold and smoothing value. The [full validation results](../outputs/hmm/validation_tuning.csv) cover five mappings, two thresholds and five smoothing values. Macro F1 averages over all 31 WIC tags.
 
 | UNK Mode | $k$ | $\alpha$ | Known types | Val Overall Acc | Val Known Acc | Val Unknown Acc | Val Macro F1 |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `single` | 1 | 0.01 | 12,279 | 79.39% | 90.35% | 30.33% | 0.5166 |
-| `surface6` | 1 | 0.001 | 12,279 | 83.97% | 90.32% | 55.55% | 0.5576 |
-| `morph14` | 1 | 0.001 | 12,279 | 86.12% | 90.31% | 67.38% | 0.5773 |
-| `morph25` | 1 | 0.001 | 12,279 | 88.08% | 90.25% | 78.36% | 0.6110 |
 | `morph25` | 2 | 0.0001 | 7,978 | 87.94% | 90.76% | 77.81% | 0.6286 |
+| `family` | 1 | 1.0 | 12,279 | 85.33% | 86.53% | 79.99% | 0.4876 |
+| `family` | 1 | 0.1 | 12,279 | 88.49% | 89.87% | 82.28% | 0.5911 |
+| `family` | 1 | 0.01 | 12,279 | 88.84% | 90.22% | 82.68% | 0.6347 |
 | `family` | 1 | 0.001 | 12,279 | 88.88% | 90.24% | 82.79% | 0.6573 |
+| `family` | 1 | 0.0001 | 12,279 | 88.86% | 90.22% | 82.79% | 0.6704 |
 | `family` | 2 | 1.0 | 7,978 | 86.40% | 88.09% | 80.31% | 0.5130 |
 | `family` | 2 | 0.1 | 7,978 | 88.78% | 90.56% | 82.38% | 0.6030 |
 | `family` | 2 | 0.01 | 7,978 | 88.99% | 90.74% | 82.69% | 0.6403 |
@@ -154,7 +162,7 @@ Here $F(w)$ contains the retained features of the word. Features marked `relativ
 #### Choice of threshold and smoothing
 We selected **`family`, $k=2$, $\alpha=0.0001$** by validation token accuracy: 17,050 of 19,151 tags were correct (89.03%). At this threshold, $\alpha=1$ adds 8,010 pseudo-counts to each emission denominator but only 31 to each transition row and the initial distribution. This can overwhelm rare tags such as `VC` (152 training tokens). The two smallest smoothing values differed by only four correct predictions.
 
-Raising $k$ from 1 to 2 moves 661 validation tokens from known to unknown. To isolate the effect of the mapping, we compared `morph25` and `family` at the same $k=2$ and $\alpha=0.0001$. The learned mapping got 3,441 of 4,159 unknown tokens right, compared with 3,236 for the rules alone. That accounts for 205 of the 208 additional correct predictions. These are selection results, not test scores.
+Raising $k$ from 1 to 2 moves 661 validation tokens from known to unknown. To measure what the learned features add to Morph25, we compared the rules alone with the full mapping at the same $k=2$ and $\alpha=0.0001$. The full mapping got 3,441 of 4,159 unknown tokens right, compared with 3,236 for the rules alone. That accounts for 205 of the 208 additional correct predictions. These are selection results, not test scores.
 
 ![HMM Transition Matrix Heatmap](../outputs/hmm/A_heatmap.png)
 
@@ -242,7 +250,9 @@ We use all 31 WIC tags for the main macro F1 comparison, assigning zero to undef
 | Twice | 719 | 632 (87.90%) | 598 (83.17%) |
 | Three or more | 16,740 | 15,068 (90.01%) | 15,236 (91.02%) |
 
-The HMM got **18,816 of 21,211 tokens right**, 1,379 more than full MFT (+6.50 percentage points). It gained 1,451 on never-seen words and 96 on words seen once or twice, but lost 168 on known words. This is not a measurement of the transition model alone: the HMM also has a learned way to handle unknown words.
+The HMM got **18,816 of 21,211 tokens right**, 1,379 more than full MFT (+6.50 percentage points). It gained 1,451 on never-seen words and 96 on words seen once or twice, but lost 168 on known words. The difference reflects both the treatment of unknown words and the way each system chooses tags.
+
+**Why MFT did better on frequent words.** The last row compares both systems on the same 16,740 test tokens. Full MFT scores 91.02% here because this row excludes words seen only once or twice, which count as known in its 90.05% score above. MFT picks the most frequent tag for a given word. The HMM instead estimates the probability of the word given each tag and uses transitions to score the whole sequence. For example, `ሲሆን` was more often tagged `VP` in training, but it made up a larger share of `AUX` tokens (see §5.4). On frequent words, [MFT was right when Viterbi was wrong](../outputs/evaluation/wic_errors.tsv) 298 times. Viterbi was right when MFT was wrong 130 times.
 
 ### 5.2 Per-Tag Performance & Confusion Matrix
 We scored all **21,211 WIC test tokens** (16,740 known and 4,471 unknown). **Support** counts how often a tag occurs in the gold annotations, not how often the model predicts it. For example, 7,542 test tokens are labeled `N`. The model identified 94.83% of them (recall), and 95.59% of its `N` predictions were correct (precision).
@@ -301,6 +311,8 @@ The [detailed error analysis](../outputs/error_analysis/error_analysis.md) gives
 On **validation**, 1,062 of 1,238 errors on ambiguous known words occurred in three-word contexts absent from training. Even familiar expressions varied: in `5 ሚሊየን ብር`, the middle word was tagged `NUMCR` 18 times and `N` eight times. Splitting known words by their neighbors or spelling patterns did not reliably help across five training-only folds.
 
 **What we tried.** In #473, punctuation after `ሲሆን` favors `AUX` over `VP`. To see whether transitions sometimes carried too much weight, we tested an earlier Morph25 model with learned affixes but no word families. Mixing 10% of the transition probability with 90% of the tag’s overall training frequency raised validation accuracy from **88.50% to 89.18%**, but lowered macro F1 from 0.6645 to 0.6414. We kept the required transition formula and added word families instead (**89.03% validation accuracy**, 0.6830 macro F1).
+
+**Could we use MFT for known words?** In a separate validation check, we kept Viterbi’s predictions for unknown words and used MFT for words seen at least three times in training. This corrected 252 errors but introduced 108. Accuracy rose from 89.03% to 89.78%, while macro F1 across the 31 tags fell from 0.6830 to 0.6534. We did not use this hybrid in the submitted tagger because it replaces part of the sequence chosen by Viterbi.
 
 **Rare words and tags.** In WIC #1, the unseen verbal noun `መሟገት` received `N` instead of `VN`. In #118, `ተተክሎና` received `NC` instead of the less frequent `VC`. A shared ending alone cannot tell us whether the attached conjunction follows a noun or a verb. For `family` at $k=2$, reducing $\alpha$ from 1 to 0.0001 raised validation accuracy from 86.40% to 89.03%. We varied the smoothing of $\pi$, $A$ and $B$ together, so this comparison cannot isolate one distribution.
 
