@@ -2,10 +2,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+GUI_DIR = Path(__file__).resolve().parent
+if __name__ == "__main__":
+    # Running this file directly puts gui/ on the import path, not its parent src/.
+    sys.path.insert(0, str(GUI_DIR.parent))
 
 from text_norm import tokenize_raw_sentence
 from viterbi import load_saved_model, viterbi_decode
@@ -102,26 +108,26 @@ def run_demo5(tagger: LoadedPOSTagger, outputs_dir: Path) -> list[dict[str, obje
 
 def launch_gui(tagger: LoadedPOSTagger, html_path: Path, port: int = 8765) -> None:
     """Serve a lightweight zero-dependency local Web GUI for the live demo."""
-    html_bytes = html_path.read_bytes()
 
     class Handler(BaseHTTPRequestHandler):
-        def _send_json(self, payload: object, status: int = 200) -> None:
-            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-            self.send_response(status)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
+        def _send(self, body: bytes, content_type: str) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
 
+        def _send_json(self, payload: object) -> None:
+            self._send(json.dumps(payload, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+
         def do_GET(self) -> None:
             if self.path == "/" or self.path == "/index.html":
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(html_bytes)))
-                self.end_headers()
-                self.wfile.write(html_bytes)
+                self._send(html_path.read_bytes(), "text/html; charset=utf-8")
+            elif self.path in ("/fonts/Inter.woff2", "/fonts/NotoSerifEthiopic.woff2", "/fonts/JetBrainsMono.woff2"):
+                self._send((html_path.parent / self.path[1:]).read_bytes(), "font/woff2")
             elif self.path == "/api/meta":
                 self._send_json({
+                    "demos": DEMO_NON_WIC_SENTENCES,
                     "num_tags": tagger.meta["num_tags"],
                     "vocab_size_known": tagger.meta["vocab_size_known"],
                     "unk_mode": tagger.meta["unk_mode"],
@@ -156,7 +162,7 @@ def launch_gui(tagger: LoadedPOSTagger, html_path: Path, port: int = 8765) -> No
 
 
 def main() -> None:
-    root = Path(__file__).resolve().parent.parent
+    root = GUI_DIR.parent.parent
     parser = argparse.ArgumentParser(description="Amharic HMM + Viterbi POS Tagger (no retraining)")
     parser.add_argument("--text", type=str, help="Tag a single Amharic sentence from CLI.")
     parser.add_argument("--demo5", action="store_true", help="Run & save the 5 non-WIC demo sentences.")
@@ -174,7 +180,7 @@ def main() -> None:
     elif args.text:
         print(format_cli_output(tagger.tag_sentence(args.text)))
     elif args.gui:
-        launch_gui(tagger, root / "src" / "tagger_ui.html", port=args.port)
+        launch_gui(tagger, GUI_DIR / "tagger.html", port=args.port)
     else:
         print("Amharic HMM POS Tagger (loaded from disk; type 'quit' to exit)")
         while True:

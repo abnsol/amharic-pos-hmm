@@ -3,18 +3,16 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from evaluate import run_test_evaluation
 from gpac_apply import run_gpac_application, score_manual_gpac
+from gui.tagger import LoadedPOSTagger, run_demo5
 from preprocess import DEFAULT_SEED, run_preprocessing
-from tagger import LoadedPOSTagger, run_demo5
 from train_hmm import run_training_and_tuning
 from viterbi import run_viterbi_demos
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def main() -> None:

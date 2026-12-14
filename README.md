@@ -47,19 +47,24 @@ In [results.json](outputs/evaluation/results.json), `by_training_frequency` comp
   ```bash
   python src/viterbi.py
   ```
+  The worked example uses a three-tag teaching HMM, not the trained 31-tag model. The JSON includes the parameter tables, scores, backpointers, final argmax and reverse path. The 110-token stress test joins two validation sequences for numerical illustration only.
 - **4. Integrated POS Tagger (loads saved parameters from `models/`, no retraining):**
+  WIC supplies token boundaries. The CLI, GUI and GPAC share a raw tokenizer and use WIC normalization, but cannot reproduce every WIC boundary. For example, WIC can treat a multiword span or a slash-separated number like `በ1993/94` as one token. The raw tokenizer splits the latter into `በ1993`, `/` and `94`.
   - Web GUI (recommended for live demo):
     ```bash
-    python src/tagger.py --gui
+    python src/gui/tagger.py --gui
     ```
+    Select any of the five examples, or enter an Amharic sentence and press **Tag sentence** (Ctrl/⌘ + Enter). Each word sits above its predicted WIC tag. A sand-colored dot marks unknown words. Expand **Viterbi path** to see the exact `<UNK_…>` mappings, previous tags and log scores.
+
+    The GUI works offline. [Inter](https://fontsource.org/fonts/inter) is used for controls and tags, [Noto Serif Ethiopic](https://fontsource.org/fonts/noto-serif-ethiopic) for Amharic text and [JetBrains Mono](https://fontsource.org/fonts/jetbrains-mono) for log scores. The fonts and licenses are bundled in [src/gui/fonts](src/gui/fonts/).
   - Single sentence from CLI:
     ```bash
-    python src/tagger.py --text "ሰውሰራሽ አስተውሎት በዘመናዊው አለም ፈጣን ለውጥ እያመጣ ይገኛል።"
+    python src/gui/tagger.py --text "ሰውሰራሽ አስተውሎት በዘመናዊው አለም ፈጣን ለውጥ እያመጣ ይገኛል።"
     ```
   - Interactive CLI prompt / 5 non-WIC demo sentences:
     ```bash
-    python src/tagger.py
-    python src/tagger.py --demo5
+    python src/gui/tagger.py
+    python src/gui/tagger.py --demo5
     ```
 - **5. Held-out WIC Test evaluation + Most-Frequent-Tag baseline:**
   ```bash
