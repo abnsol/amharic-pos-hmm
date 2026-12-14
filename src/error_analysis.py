@@ -8,10 +8,16 @@ from typing import Sequence
 from viterbi import ViterbiTrace, load_saved_model, load_tsv_sentences
 
 
-# One-based sentence and token positions from the report.
+# One-based sentence and token positions, with the word and tag comparison in the report.
 CASES = {
-    "WIC": {38: [9], 115: [7], 6: [9, 34], 118: [4], 148: [7]},
-    "GPAC": {1: [1], 8: [5]},
+    "WIC": {
+        6: {9: ("ይወስዳሉ", "VP", "N"), 34: ("በቻለ", "VP", "NP")},
+        38: {9: ("ውጭ", "PREP", "N")},
+        115: {7: ("ደረጃ", "ADJ", "N")},
+        118: {4: ("ተተክሎና", "VC", "NC")},
+        148: {7: ("ሙሉ በሙሉ", "ADV", "PRONP")},
+    },
+    "GPAC": {1: {1: ("አለች", "V", "N")}, 8: {5: ("ቀደም", "ADV", "V")}},
 }
 
 
@@ -19,6 +25,17 @@ Examples = dict[tuple[str, int], tuple[Sequence[str], ViterbiTrace]]
 
 
 def write_evidence(root: Path, examples: Examples) -> None:
+    # Validate against the scored paths before overwriting the evidence.
+    for corpus, sentences in CASES.items():
+        for sid, targets in sentences.items():
+            if (corpus, sid) not in examples:
+                raise ValueError(f"Missing error analysis sentence {corpus} #{sid}")
+            gold, trace = examples[corpus, sid]
+            for position, expected in targets.items():
+                i = position - 1
+                if i >= len(trace.words) or (trace.words[i], gold[i], trace.predicted_tags[i]) != expected:
+                    raise ValueError(f"Review the error analysis for {corpus} #{sid}, token {position}")
+
     tags, vocab, _, model = load_saved_model(root / "models")
     train = load_tsv_sentences(root / "data/processed/train.tsv")
     counts = Counter((w, t) for _, words, labels in train for w, t in zip(words, labels))
