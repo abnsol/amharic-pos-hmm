@@ -27,8 +27,12 @@
     "control_x93_to_quote": 2,
     "control_x97_logged_untouched": 5,
     "control_x91_stripped": 1,
+    "val_sentences_repeated_in_train": 5,
+    "val_tokens_in_sentences_repeated_in_train": 71,
     "test_sentences_repeated_in_train": 10,
-    "test_tokens_in_repeated_sentences": 189
+    "test_tokens_in_sentences_repeated_in_train": 189,
+    "test_sentences_repeated_in_val": 2,
+    "test_tokens_in_sentences_repeated_in_val": 30
   },
   "splits": {
     "Train": {

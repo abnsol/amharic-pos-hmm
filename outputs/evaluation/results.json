@@ -10,6 +10,11 @@
     },
     "zero_products": 0
   },
+  "excluding_repeats": {
+    "correct": 18123,
+    "tokens": 21022,
+    "accuracy": 0.8620968509180859
+  },
   "active_tags_count": 29,
   "hmm_scores": {
     "accuracy": 0.861675545707416,

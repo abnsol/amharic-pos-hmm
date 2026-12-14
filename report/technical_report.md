@@ -83,7 +83,7 @@ Direct inspection of `data/raw/wic.vert.gz` (`204,821` lines total) established 
    - Folded `ሐ/ኀ → ሀ` (keeping `ኋ`), `ሠ → ሰ`, `ዐ → አ` (including `ዓ → አ`), and `ፀ → ጸ`. This changed no WIC tokens, but maps raw spelling variants such as `ዓመት` to WIC’s `አመት`.
 5. **Article-Level Split (`seed = 42`):** Shuffled the `1,065` unique article IDs and partitioned `80% / 10% / 10%` (`852 / 106 / 107` articles) into `train.tsv`, `val.tsv`, and `test.tsv` (`Sentence ID`, `Word`, `POS tag`).
 
-No article ID occurs in more than one split. However, [10 test sentences (189 tokens)](../outputs/preprocessing/preprocessing_log.json) repeat the exact word sequences of sentences in other training articles. We retained the fixed split, so the test measures performance on held-out articles, not exclusively new text.
+No article ID occurs in more than one split. However, [10 test sentences (189 tokens)](../outputs/preprocessing/preprocessing_log.json) repeat the exact word sequences of sentences in other training articles. Five validation sentences (71 tokens) repeat training text and two test sentences (30 tokens) repeat validation text. The official scores use the fixed article split. Excluding exact training matches from the [same test predictions](../outputs/evaluation/results.json) gives 18,123/21,022 correct (86.21%), versus 86.17% overall.
 
 ### 3.3 Corpus Summary & Tag Inventory
 

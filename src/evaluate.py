@@ -97,6 +97,8 @@ def run_test_evaluation(
         for group in ("unseen", "once", "twice_or_more")
     }
 
+    train_text = {tuple(words) for _, words, _ in train_sentences}
+    unique_correct = unique_total = 0
     longest = {}
     underflows = 0
     for sid, words, gold in test_sentences:
@@ -117,6 +119,10 @@ def run_test_evaluation(
                 "sentence_id": sid, "length_tokens": len(words),
                 "raw_probability_product": raw, "log_space_score": score,
             }
+
+        if tuple(words) not in train_text:
+            unique_total += len(words)
+            unique_correct += sum(g == p for g, p in zip(gold, pred_hmm))
 
         y_true.extend(gold)
         y_pred_hmm.extend(pred_hmm)
@@ -235,6 +241,10 @@ def run_test_evaluation(
         "test_tokens": len(y_true),
         "test_sentences": len(test_sentences),
         "underflow_demo": {"longest_test_sentence": longest, "zero_products": underflows},
+        "excluding_repeats": {
+            "correct": unique_correct, "tokens": unique_total,
+            "accuracy": unique_correct / unique_total if unique_total else None,
+        },
         "active_tags_count": len(active_tags),
         "hmm_scores": hmm_scores,
         "mft_freq1_scores": mft_scores,

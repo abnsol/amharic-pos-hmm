@@ -255,10 +255,15 @@ def run_preprocessing(
             ])
 
     # Different article IDs can repeat news text. Audit it without changing the split.
-    train_text = {tuple(words) for article in splits["train"] for words, _ in article.sentences}
-    repeated = [len(words) for article in splits["test"] for words, _ in article.sentences if tuple(words) in train_text]
-    stats["test_sentences_repeated_in_train"] = len(repeated)
-    stats["test_tokens_in_repeated_sentences"] = sum(repeated)
+    texts = {
+        name: [tuple(words) for article in subset for words, _ in article.sentences]
+        for name, subset in splits.items()
+    }
+    for earlier, later in (("train", "val"), ("train", "test"), ("val", "test")):
+        seen = set(texts[earlier])
+        repeated = [len(words) for words in texts[later] if words in seen]
+        stats[f"{later}_sentences_repeated_in_{earlier}"] = len(repeated)
+        stats[f"{later}_tokens_in_sentences_repeated_in_{earlier}"] = sum(repeated)
 
     log_payload = {
         "seed": seed,
