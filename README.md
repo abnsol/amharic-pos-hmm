@@ -25,7 +25,7 @@ source .venv/bin/activate
 uv pip install numpy==2.0.2 pandas==2.3.3 matplotlib==3.9.4 seaborn==0.13.2 scikit-learn==1.6.1
 ```
 
-The recorded run used Python 3.9.6. For a full run, place the two course datasets in `data/raw/`:
+The original run used Python 3.9.6. The [run manifest](outputs/run_manifest.json) records versions and input checksums for the latest reproduction. The [human GPAC annotations](data/annotations/gpac_manual_25.tsv) are versioned inputs. For a full run, place the two course datasets in `data/raw/`:
 - [WIC](https://nlp.fi.muni.cz/projects/habit/download/wic.vert.gz) → `data/raw/wic.vert.gz` (keep compressed)
 - [GPAC](https://drive.google.com/file/d/1jEOAORylTBAiNKes_JerD6gFF7cnLFyr/view?usp=sharing) → `data/raw/GPAC.txt` (1,063,098,071 bytes)
 
@@ -40,6 +40,8 @@ python src/main.py
 Seed 42 fixes the article split and the GPAC shuffle. Only training sentences contribute counts. The validation set selects the unknown-word strategy, threshold and smoothing by token accuracy. The [controlled comparison](outputs/hmm/validation_ablation.json) measures the effect of learned transitions on validation. Use `python src/train_hmm.py` for validation experiments; do not use test or GPAC scores to choose settings.
 
 In [results.json](outputs/evaluation/results.json), `by_training_frequency` compares HMM and full MFT on identical tokens. Their usual “unknown” categories differ: with `k=1`, the HMM groups singletons with unseen words, but full MFT remembers them.
+
+Run the regression tests with \`PYTHONPATH=src python -m unittest discover -s tests\`.
 
 ## 3. Running Individual Components
 

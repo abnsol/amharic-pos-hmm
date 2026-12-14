@@ -1,0 +1,27 @@
+{
+  "python": "3.13.15",
+  "packages": {
+    "numpy": "2.5.5",
+    "pandas": "2.3.3",
+    "matplotlib": "3.11.2",
+    "seaborn": "0.13.2",
+    "scikit-learn": "1.9.1"
+  },
+  "wic_sha256": "b15d9bbd299f184cc0c4c48cd4176da197e99bebc47ccec766cfa8ecf0723f35",
+  "gpac_windows_sha256": "1550b5b7a344e978f6c85e89898215555f8f07eae67918d4bf6041a3b0b69ead",
+  "annotations_sha256": "38a6dac2c10a3292bbb9e78a8abb0abe2340a64eaaefbd62b9c21e39d5b8b161",
+  "wic_seed": 42,
+  "gpac_seed": 42,
+  "model": {
+    "unk_mode": "morph14",
+    "k": 1,
+    "alpha": 0.001,
+    "vocab_known": 12279,
+    "vocab_total": 12293,
+    "val_accuracy": 0.8612082919951961,
+    "val_known_acc": 0.9030856704785025,
+    "val_unk_acc": 0.673813607775872,
+    "val_macro_f1": 0.5772852134375895,
+    "val_unk_tokens": 3498
+  }
+}

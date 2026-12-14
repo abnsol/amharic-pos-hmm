@@ -1,13 +1,15 @@
 {
   "extraction": {
     "gpac_file_bytes": 1063098071,
+    "sampled_bytes_sha256": "1550b5b7a344e978f6c85e89898215555f8f07eae67918d4bf6041a3b0b69ead",
     "offsets_sampled": 50,
     "chunk_bytes": 120000,
     "candidate_segments_scanned": 29921,
     "clean_dedup_pool_size": 22958,
     "app_sentences_selected": 500,
     "manual_sentences_excluded": 25,
-    "seed": 42
+    "seed": 42,
+    "passed_language_recheck": 525
   },
   "application_tokens": 7863,
   "unknown_tokens": 3188,

@@ -47,6 +47,8 @@ def parse_wic(raw_path: Path) -> tuple[list[Article], dict[str, int]]:
         "kept_sentences_total": 0,
     }
 
+    empty_words = Counter()
+    footer_lines = Counter()
     articles: list[Article] = []
     current_doc_id: str | None = None
     current_sentences: list[tuple[list[str], list[str]]] = []
@@ -104,6 +106,7 @@ def parse_wic(raw_path: Path) -> tuple[list[Article], dict[str, int]]:
                     word, tag = "።", "PUNC"
                     stats["fixed_missing_punc_tag"] += 1
                 else:
+                    footer_lines[line] += 1
                     stats["dropped_2col_footer_lines"] += 1
                     continue
             elif len(parts) == 3:
@@ -116,6 +119,7 @@ def parse_wic(raw_path: Path) -> tuple[list[Article], dict[str, int]]:
             tag = tag.strip()
 
             if not word:
+                empty_words[tag] += 1
                 stats["dropped_empty_word_lines"] += 1
                 continue
             if not tag:
@@ -137,6 +141,10 @@ def parse_wic(raw_path: Path) -> tuple[list[Article], dict[str, int]]:
                 flush_sentence()
 
     flush_article()
+    for tag, count in empty_words.items():
+        stats[f"empty_word_tag_{tag}"] = count
+    for line, count in footer_lines.items():
+        stats[f"footer_{line}"] = count
     return articles, stats
 
 
@@ -264,6 +272,12 @@ def run_preprocessing(
         repeated = [len(words) for words in texts[later] if words in seen]
         stats[f"{later}_sentences_repeated_in_{earlier}"] = len(repeated)
         stats[f"{later}_tokens_in_sentences_repeated_in_{earlier}"] = sum(repeated)
+
+    with (prep_dir / "article_ids.csv").open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.writer(fh, lineterminator="\n")
+        writer.writerow(["split", "article_id"])
+        for name, subset in splits.items():
+            writer.writerows((name, article.doc_id) for article in subset)
 
     log_payload = {
         "seed": seed,

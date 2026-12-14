@@ -1,19 +1,26 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
 import re
 from collections import Counter
 from pathlib import Path
+from typing import Iterable
 
 from sklearn.metrics import cohen_kappa_score, f1_score
 
 from text_norm import merge_phrases, normalize_token, raw_sentences
 from viterbi import load_saved_model, viterbi_decode
 
+MANUAL_TSV = Path(__file__).resolve().parents[1] / "data/annotations/gpac_manual_25.tsv"
 DEFAULT_SEED = 42
 ETHIOPIC_CHAR_RE = re.compile(r"[\u1200-\u137f]")
+
+
+def enough_ethiopic(words: list[str]) -> bool:
+    return len(words) >= 4 and sum(bool(ETHIOPIC_CHAR_RE.search(w)) for w in words) >= 0.8 * len(words)
 
 
 def is_clean_amharic_sentence(tokens: list[str], min_len: int = 6, max_len: int = 35) -> bool:
@@ -26,13 +33,10 @@ def is_clean_amharic_sentence(tokens: list[str], min_len: int = 6, max_len: int 
         return False
 
     non_punc = [tok for tok in tokens if tok not in {"።", "፣", "፤", "፡", "!", "?", '"', "'", "(", ")", "/", "-"}]
-    if len(non_punc) < 4:
-        return False
-    ethiopic_count = sum(1 for tok in non_punc if ETHIOPIC_CHAR_RE.search(tok))
-    return (ethiopic_count / len(non_punc)) >= 0.80
+    return enough_ethiopic(non_punc)
 
 
-def sentence_key(words) -> str:
+def sentence_key(words: Iterable[str]) -> str:
     """Match the same normalized text even when gold and raw token boundaries differ."""
     return "".join(words).replace(" ", "")
 
@@ -68,19 +72,22 @@ def sample_gpac_sentences(
     seed: int = DEFAULT_SEED,
     n_chunks: int = 50,
     chunk_bytes: int = 120_000,
-) -> tuple[list[list[str]], dict[str, int]]:
+) -> tuple[list[list[str]], dict[str, object]]:
     """Sample automatic examples without reusing the manually labeled sentences."""
     file_size = gpac_path.stat().st_size
     seen: set[str] = set()
     pool: list[list[str]] = []
     candidates_scanned = 0
+    digest = hashlib.sha256()
 
     with gpac_path.open("rb") as fh:
         for idx in range(n_chunks):
             offset = int((file_size - chunk_bytes) * idx / max(1, n_chunks - 1))
             offset = max(0, offset)
             fh.seek(offset)
-            text = fh.read(chunk_bytes).decode("utf-8", errors="ignore")
+            chunk = fh.read(chunk_bytes)
+            digest.update(chunk)
+            text = chunk.decode("utf-8", errors="ignore")
             text = re.sub(r"፡\s*፡", "።", text)
 
             # Discard the first and last partial sentences inside a raw byte slice.
@@ -111,6 +118,7 @@ def sample_gpac_sentences(
 
     extraction_info = {
         "gpac_file_bytes": file_size,
+        "sampled_bytes_sha256": digest.hexdigest(),
         "offsets_sampled": n_chunks,
         "chunk_bytes": chunk_bytes,
         "candidate_segments_scanned": candidates_scanned,
@@ -126,6 +134,7 @@ def run_gpac_application(
     gpac_path: Path,
     models_dir: Path,
     outputs_dir: Path,
+    manual_tsv: Path = MANUAL_TSV,
 ) -> dict[str, object]:
     """Tag 500 GPAC sentences and log OOV statistics without modifying the human labels."""
     gpac_dir = outputs_dir / "gpac"
@@ -133,7 +142,7 @@ def run_gpac_application(
     tags, word_to_id, meta, arrays = load_saved_model(models_dir)
     unk_mode = str(meta["unk_mode"])
 
-    manual = load_manual_sentences(gpac_dir / "gpac_manual_25.tsv", tags)
+    manual = load_manual_sentences(manual_tsv, tags)
     reserved = {sentence_key(row[0] for row in rows) for rows in manual.values()}
     app_sents, extraction_info = sample_gpac_sentences(gpac_path, reserved)
 
@@ -172,6 +181,12 @@ def run_gpac_application(
                             "predicted_tag": p,
                         })
 
+    # Recheck the report's language threshold excluding all punctuation-only tokens.
+    selected = app_sents + [[row[0] for row in rows] for rows in manual.values()]
+    extraction_info["passed_language_recheck"] = sum(
+        enough_ethiopic([w for w in words if any(c.isalnum() for c in w)])
+        for words in selected
+    )
     stats = {
         "extraction": extraction_info,
         "application_tokens": total_tokens,
@@ -274,13 +289,13 @@ def main() -> None:
     parser.add_argument(
         "--score-manual",
         action="store_true",
-        help="Score manually annotated outputs/gpac/gpac_manual_25.tsv",
+        help="Score manually annotated data/annotations/gpac_manual_25.tsv",
     )
     args = parser.parse_args()
 
     if args.score_manual:
         res = score_manual_gpac(
-            root / "outputs" / "gpac" / "gpac_manual_25.tsv",
+            MANUAL_TSV,
             root / "models",
             root / "outputs",
         )
