@@ -250,9 +250,9 @@ We use all 31 WIC tags for the main macro F1 comparison, assigning zero to undef
 | Twice | 719 | 632 (87.90%) | 598 (83.17%) |
 | Three or more | 16,740 | 15,068 (90.01%) | 15,236 (91.02%) |
 
-The HMM got **18,816 of 21,211 tokens right**, 1,379 more than full MFT (+6.50 percentage points). It gained 1,451 on never-seen words and 96 on words seen once or twice, but lost 168 on known words. The difference reflects both the treatment of unknown words and the way each system chooses tags.
+The HMM tagged **18,816 of 21,211 tokens correctly**, 1,379 more than full MFT (+6.50 percentage points). It gained 1,451 on unseen words and 96 on words seen once or twice, but lost 168 on words seen at least three times.
 
-**Why MFT did better on frequent words.** The last row compares both systems on the same 16,740 test tokens. Full MFT scores 91.02% here because this row excludes words seen only once or twice, which count as known in its 90.05% score above. MFT picks the most frequent tag for a given word. The HMM instead estimates the probability of the word given each tag and uses transitions to score the whole sequence. For example, `ሲሆን` was more often tagged `VP` in training, but it made up a larger share of `AUX` tokens (see §5.4). On frequent words, [MFT was right when Viterbi was wrong](../outputs/evaluation/wic_errors.tsv) 298 times. Viterbi was right when MFT was wrong 130 times.
+Full MFT’s known accuracy rises from 90.05% to 91.02% when we exclude words seen only once or twice. On the remaining 16,740 tokens, the most frequent tag was correct in [298 cases where Viterbi was wrong](../outputs/evaluation/wic_errors.tsv). Viterbi corrected 130 MFT errors. Section 5.4 illustrates the difference with `ሲሆን`.
 
 ### 5.2 Per-Tag Performance & Confusion Matrix
 We scored all **21,211 WIC test tokens** (16,740 known and 4,471 unknown). **Support** counts how often a tag occurs in the gold annotations, not how often the model predicts it. For example, 7,542 test tokens are labeled `N`. The model identified 94.83% of them (recall), and 95.59% of its `N` predictions were correct (precision).
@@ -298,21 +298,26 @@ For sampling, we kept numeric slashes separate to match the original annotations
 
 The [automatic output](../outputs/gpac/gpac_500_tagged.tsv) has **7,799 tokens, of which 3,505 (44.94%) are unknown** to the model. Examples include `?` (35), `(` (28), `ብዬ` (7) and `እኔ` (6). The [statistics](../outputs/gpac/gpac_stats.json) describe vocabulary coverage, not accuracy. These 500 sentences do not have reference tags.
 
-**Manual evaluation.** The [fixed annotated sample](../outputs/gpac/gpac_manual_25.tsv) has 25 sentences, all verified against the GPAC candidate pool. Abenezer Solomon and Dagmawi Kassa agreed on 413 of 421 tokens before adjudication (98.10%; Cohen’s κ = 0.9782). Against the adjudicated tags, the [model scored](../outputs/gpac/gpac_manual_eval.json) **352/421 correct (83.61%)** and **0.6695 macro F1** over 26 active tags. Known accuracy was 225/248 (90.73%); unknown accuracy was 127/173 (73.41%).
+**Manual annotation.** We worked in two groups to tag the same [25 GPAC sentences](../outputs/gpac/gpac_manual_25.tsv):
 
-Both evaluations use sentences outside the training set. An unseen sentence can still contain familiar words. Unknowns made up 21.08% of WIC test tokens but 41.09% of the manual GPAC sample. The model also made more mistakes per unknown token on GPAC. These differences help explain the lower overall accuracy, but the sample is too small to characterize GPAC as a whole.
+- **Group 1** (`Annotator_Tag`): Feven Issayas, Eyasu Getaneh and Dagmawi Kassa.
+- **Group 2** (`annotator_Tag_2`): Abel Tesfa and Abenezer Solomon.
+
+The groups agreed on 413 of 421 tokens (98.10%; Cohen’s κ = 0.9782). We resolved the eight disagreements to produce the final reference tags.
+
+**Manual evaluation.** Against those tags, the [HMM scored](../outputs/gpac/gpac_manual_eval.json) **352/421 correct (83.61%)** and **0.6695 macro F1** across 26 active tags. Accuracy was 225/248 (90.73%) on known words and 127/173 (73.41%) on unknown words.
+
+Both sets contained unseen sentences, but unknown words were nearly twice as common in the GPAC sample as in the WIC test set (41.09% vs. 21.08%). The HMM also tagged them less accurately (73.41% vs. 83.83%). The 25 sentences are too few to estimate accuracy for GPAC as a whole.
 
 ### 5.4 Error Analysis & Improvement Suggestions
 
-The [detailed error analysis](../outputs/error_analysis/error_analysis.md) gives the sentences and target positions. The [WIC error table](../outputs/evaluation/wic_errors.tsv) records the training frequency, emission symbol, reference tag and both predictions for all 2,395 mismatches between the HMM and WIC.
+The [error analysis](../outputs/error_analysis/error_analysis.md) examines eight examples. The [WIC error table](../outputs/evaluation/wic_errors.tsv) lists all 2,395 HMM errors.
 
 **Known words and context.** Of the 1,672 errors on known test tokens, 1,506 involved a word with multiple training tags. In WIC #38, both systems tagged `ውጭ` as a noun in `ከቁጥጥር ውጭ`, where the annotation was `PREP`. In #473, the model chose `AUX` for `ሲሆን` rather than `VP`. Although `ሲሆን` occurs 165 times as `VP` and only 20 times as `AUX`, it accounts for a larger share of all `AUX` tokens (20/800) than of all `VP` tokens (165/12,433). The HMM scores the word given the tag, not the reverse.
 
 On **validation**, 1,062 of 1,238 errors on ambiguous known words occurred in three-word contexts absent from training. Even familiar expressions varied: in `5 ሚሊየን ብር`, the middle word was tagged `NUMCR` 18 times and `N` eight times. Splitting known words by their neighbors or spelling patterns did not reliably help across five training-only folds.
 
-**What we tried.** In #473, punctuation after `ሲሆን` favors `AUX` over `VP`. To see whether transitions sometimes carried too much weight, we tested an earlier Morph25 model with learned affixes but no word families. Mixing 10% of the transition probability with 90% of the tag’s overall training frequency raised validation accuracy from **88.50% to 89.18%**, but lowered macro F1 from 0.6645 to 0.6414. We kept the required transition formula and added word families instead (**89.03% validation accuracy**, 0.6830 macro F1).
-
-**Could we use MFT for known words?** In a separate validation check, we kept Viterbi’s predictions for unknown words and used MFT for words seen at least three times in training. This corrected 252 errors but introduced 108. Accuracy rose from 89.03% to 89.78%, while macro F1 across the 31 tags fell from 0.6830 to 0.6534. We did not use this hybrid in the submitted tagger because it replaces part of the sequence chosen by Viterbi.
+**Transition probabilities.** In #473, punctuation after `ሲሆን` also favors `AUX` over `VP`. Before adding word families, we tested a mix of 10% transition probability and 90% overall tag frequency. Validation accuracy rose from 88.50% to 89.18%, but macro F1 fell from 0.6645 to 0.6414. We kept the required first-order transition formula.
 
 **Rare words and tags.** In WIC #1, the unseen verbal noun `መሟገት` received `N` instead of `VN`. In #118, `ተተክሎና` received `NC` instead of the less frequent `VC`. A shared ending alone cannot tell us whether the attached conjunction follows a noun or a verb. For `family` at $k=2$, reducing $\alpha$ from 1 to 0.0001 raised validation accuracy from 86.40% to 89.03%. We varied the smoothing of $\pi$, $A$ and $B$ together, so this comparison cannot isolate one distribution.
 
