@@ -155,10 +155,14 @@ def map_unknown_token(word: str, mode: str = "single") -> str:
     raise ValueError(f"Unknown unk_mode: {mode!r}")
 
 
-_ABBREV_RE = r"(?:እ\.ኤ\.አ\.?|እ\.አ\.አ\.?|[ዓአ][./]ም\.?|አ/አ|ዶ/ር|ት/ቤት|ጠ/ሚ)(?!\w)"
-# Keep a dot or slash inside numbers, including prefixed dates such as በ1993/94.
-_WORD_RE = r"""(?:[^\s።፣፤፡?!"'“”()\[\]{}<>/;,.]|(?<=\d)[./](?=\d))+"""
-_TOKENIZER_RE = re.compile(rf"\w*[0-9፩-፼][ዓአ]/ም\.?|{_ABBREV_RE}|{_WORD_RE}|\S")
+SENTENCE_ENDS = frozenset("።፧፨!?.")
+CLOSERS = frozenset("”’»)]}>")
+_TERMINAL_CLUSTER = SENTENCE_ENDS | CLOSERS
+_ABBREV_RE = r"(?:[ዓአ]/ም\.?|አ/አ|ዶ/ር|ት/ቤት|ጠ/ሚ)(?!\w)"
+# Dotted initials, calendar abbreviations, and names such as ኤፍ.ንኮዶ.
+_DOTTED_RE = r"(?:[ሀ-ፚ]{1,2}\.)+[ሀ-ፚ]\.?(?!\w)|(?:[ሀ-ፚ]|ኤፍ)\.[ሀ-ፚ]+"
+_WORD_RE = r"""(?:[^\s፠-፨?!"'“”‘’«»()\[\]{}<>/;,.]|(?<=\d)[./](?=\d))+"""
+_TOKENIZER_RE = re.compile(rf"\w*[0-9፩-፼][ዓአ][./]ም\.?|{_ABBREV_RE}|{_DOTTED_RE}|{_WORD_RE}|\S")
 
 
 def merge_phrases(words: list[str], phrases: set[str]) -> list[str]:
@@ -178,20 +182,41 @@ def merge_phrases(words: list[str], phrases: set[str]) -> list[str]:
     return merged
 
 
+def normalize_stops(text: str) -> str:
+    return re.sub(r"፡\s*፡", "።", text)
+
+
+def _scan(text: str) -> list[str]:
+    return [word for token in _TOKENIZER_RE.findall(text) if (word := normalize_token(token))]
+
+
 def tokenize_raw_sentence(text: str) -> list[str]:
     """Keep abbreviations and numbers intact and detach surrounding punctuation."""
-    prepared = re.sub(r"፡\s*፡", "።", text)
-    return [word for token in _TOKENIZER_RE.findall(prepared) if (word := normalize_token(token))]
+    return _scan(normalize_stops(text))
 
 
 def raw_sentences(text: str) -> Iterator[list[str]]:
     """Split after tokenization so decimal points and abbreviations stay internal."""
-    for line in text.splitlines():
-        words = tokenize_raw_sentence(line)
+    for line in normalize_stops(text).splitlines():
+        words = _scan(line)
         start = 0
-        for i, word in enumerate(words, 1):
-            if word in {"።", "!", "?", "."}:
+        open_quotes = set()
+        ended = False
+        for i, word in enumerate(words):
+            if ended and word not in _TERMINAL_CLUSTER and word not in open_quotes:
                 yield words[start:i]
                 start = i
+                ended = False
+            if word in {'"', "'"}:
+                open_quotes.symmetric_difference_update({word})
+            if word not in SENTENCE_ENDS:
+                continue
+            # WIC sometimes separates the dots in initials (እ . አ . አ).
+            initial = (
+                word == "." and start < i < len(words) - 1
+                and re.fullmatch("[ሀ-ፚ]", words[i - 1])
+                and re.match("[ሀ-ፚ]", words[i + 1])
+            )
+            ended = not initial
         if start < len(words):
             yield words[start:]

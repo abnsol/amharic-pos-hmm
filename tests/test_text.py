@@ -1,10 +1,10 @@
 import unittest
 from pathlib import Path
 
-from gpac_apply import MANUAL_TSV, load_manual_sentences, sentence_key
+from gpac_apply import MANUAL_TSV, is_clean_amharic_sentence, load_manual_sentences, sentence_key
 from gui.tagger import LoadedPOSTagger
+from text_norm import merge_phrases, raw_sentences, tokenize_raw_sentence
 from viterbi import load_tsv_sentences
-from text_norm import merge_phrases, tokenize_raw_sentence
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,11 +12,33 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class TokenizerTests(unittest.TestCase):
     def test_numeric_punctuation(self):
+        self.assertEqual(tokenize_raw_sentence("በ1967አ.ም"), ["በ1967አ.ም"])
         self.assertEqual(tokenize_raw_sentence("12.5,ብር 12.5."), ["12.5", ",", "ብር", "12.5", "."])
         self.assertEqual(tokenize_raw_sentence("በ1993/94 ከ350።"), ["በ1993/94", "ከ350", "።"])
 
     def test_abbreviations_and_spelling(self):
         self.assertEqual(tokenize_raw_sentence("ዶ/ር አበበ ዓ.ም. ፡፡"), ["ዶ/ር", "አበበ", "አ.ም.", "።"])
+
+    def test_dotted_forms_do_not_restart_viterbi(self):
+        tagger = LoadedPOSTagger(ROOT / "models")
+        for form in ("ኢ.ኤ.አ", "እ . አ . አ", "ኤፍ.ንኮዶ", "ደ. አበበ"):
+            with self.subTest(form=form):
+                tokens = tagger.tag_text(f"ዛሬ {form} መጣ።")["tokens"]
+                self.assertEqual(sum(t["backpointer"] == "START" for t in tokens), 1)
+
+    def test_ethiopic_punctuation(self):
+        self.assertEqual(tokenize_raw_sentence("12.5፥ብር አለ፦"), ["12.5", "፥", "ብር", "አለ", "፦"])
+        self.assertEqual(list(raw_sentences("ልጁ መጣ፧ እናቱ ሄደች፨")),
+                         [["ልጁ", "መጣ", "፧"], ["እናቱ", "ሄደች", "፨"]])
+
+    def test_terminal_clusters_and_closing_quotes(self):
+        self.assertEqual(list(raw_sentences('“ልጁ መጣ!?” እናቱ ሄደች።')),
+                         [["“", "ልጁ", "መጣ", "!", "?", "”"], ["እናቱ", "ሄደች", "።"]])
+        self.assertEqual(list(raw_sentences('መጣ። "ሄደ።"')), [["መጣ", "።"], ['"', "ሄደ", "።", '"']])
+        first, second = raw_sentences("(ልጁ ዛሬ ወደ ቤት መጣ።) እናቱ ሄደች።")
+        self.assertEqual(first[-2:], ["።", ")"])
+        self.assertTrue(is_clean_amharic_sentence(first))
+        self.assertEqual(second[0], "እናቱ")
 
     def test_longest_phrase_wins(self):
         words = ["ኤች", "አይ", "ቪ", "ኤድስ", "።"]
@@ -35,6 +57,7 @@ class TokenizerTests(unittest.TestCase):
         self.assertEqual(tagger.tag_text("  ")["tokens"], [])
 
     def test_gpac_gold_is_excluded_across_different_boundaries(self):
+        self.assertEqual(sentence_key(["አለው", "?", "?"]), sentence_key(["አለው", "?"]))
         self.assertEqual(sentence_key(["15", "/", "2009"]), sentence_key(["15/2009"]))
         manual = load_manual_sentences(MANUAL_TSV, LoadedPOSTagger(ROOT / "models").tags)
         gold = {sentence_key(row[0] for row in rows) for rows in manual.values()}

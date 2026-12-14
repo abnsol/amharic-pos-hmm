@@ -12,7 +12,7 @@ from typing import Iterable
 from sklearn.metrics import cohen_kappa_score, f1_score
 
 from error_analysis import CASES, Examples
-from text_norm import merge_phrases, normalize_token, raw_sentences
+from text_norm import CLOSERS, SENTENCE_ENDS, merge_phrases, normalize_stops, normalize_token, raw_sentences
 from viterbi import load_saved_model, viterbi_decode
 
 MANUAL_TSV = Path(__file__).resolve().parents[1] / "data/annotations/gpac_manual_25.tsv"
@@ -20,7 +20,8 @@ DEFAULT_SEED = 42
 ETHIOPIC_CHAR_RE = re.compile(r"[\u1200-\u137f]")
 
 
-def enough_ethiopic(words: list[str]) -> bool:
+def enough_ethiopic(tokens: list[str]) -> bool:
+    words = [word for word in tokens if any(c.isalnum() for c in word)]
     return len(words) >= 4 and sum(bool(ETHIOPIC_CHAR_RE.search(w)) for w in words) >= 0.8 * len(words)
 
 
@@ -28,18 +29,24 @@ def is_clean_amharic_sentence(tokens: list[str], min_len: int = 6, max_len: int 
     """Keep complete, clean Ethiopic sentences of moderate length."""
     if not (min_len <= len(tokens) <= max_len):
         return False
-    if tokens[-1] not in {"።", "!", "?"}:
+    if tokens[0] in CLOSERS:
+        return False
+    last = next((w for w in reversed(tokens) if w not in CLOSERS and w not in {'"', "'"}), None)
+    if last not in SENTENCE_ENDS:
         return False
     if any("\ufffd" in tok for tok in tokens):
         return False
 
-    non_punc = [tok for tok in tokens if tok not in {"።", "፣", "፤", "፡", "!", "?", '"', "'", "(", ")", "/", "-"}]
-    return enough_ethiopic(non_punc)
+    return enough_ethiopic(tokens)
 
 
 def sentence_key(words: Iterable[str]) -> str:
     """Match the same normalized text even when gold and raw token boundaries differ."""
-    return "".join(words).replace(" ", "")
+    text = "".join(words).replace(" ", "")
+    # The raw source can repeat an annotated final mark, e.g. "? ?" in GPAC 12.
+    if text and text[-1] in SENTENCE_ENDS:
+        return text.rstrip(text[-1]) + text[-1]
+    return text
 
 
 def load_manual_sentences(manual_tsv: Path, tags: list[str]) -> dict[int, list[tuple[str, str, str, str]]]:
@@ -89,8 +96,7 @@ def sample_gpac_sentences(
             fh.seek(offset)
             chunk = fh.read(chunk_bytes)
             digest.update(chunk)
-            text = chunk.decode("utf-8", errors="ignore")
-            text = re.sub(r"፡\s*፡", "።", text)
+            text = normalize_stops(chunk.decode("utf-8", errors="ignore"))
 
             # Discard the first and last partial sentences inside a raw byte slice.
             first_end = text.find("።")
@@ -185,10 +191,7 @@ def run_gpac_application(
 
     # Recheck the report's language threshold excluding all punctuation-only tokens.
     selected = app_sents + [[row[0] for row in rows] for rows in manual.values()]
-    extraction_info["passed_language_recheck"] = sum(
-        enough_ethiopic([w for w in words if any(c.isalnum() for c in w)])
-        for words in selected
-    )
+    extraction_info["passed_language_recheck"] = sum(map(enough_ethiopic, selected))
     stats = {
         "extraction": extraction_info,
         "application_tokens": total_tokens,
