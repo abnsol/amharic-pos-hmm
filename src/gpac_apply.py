@@ -128,8 +128,7 @@ def run_gpac_application(
     """Tag 500 GPAC sentences and log OOV statistics without modifying the human labels."""
     gpac_dir = outputs_dir / "gpac"
     gpac_dir.mkdir(parents=True, exist_ok=True)
-    tags, word_to_id, meta, arrays = load_saved_model(models_dir)
-    unk_mode = str(meta["unk_mode"])
+    tags, word_to_id, _, arrays, mapper = load_saved_model(models_dir)
 
     manual = load_manual_sentences(gpac_dir / "gpac_manual_25.tsv", tags)
     reserved = {tuple(row[0] for row in rows) for rows in manual.values()}
@@ -148,7 +147,7 @@ def run_gpac_application(
         for sid, words in enumerate(app_sents, 1):
             pred_tags, _, trace = viterbi_decode(
                 words, tags, arrays["log_pi"], arrays["log_A"], arrays["log_B"],
-                word_to_id, unk_mode=unk_mode, return_trace=True,
+                word_to_id, mapper, return_trace=True,
             )
             assert trace is not None
             for w, p, m, u in zip(words, pred_tags, trace.mapped_tokens, trace.is_unknown):
@@ -193,8 +192,7 @@ def score_manual_gpac(
     outputs_dir: Path,
 ) -> dict[str, object]:
     """Evaluate saved HMM against manually annotated GPAC sentences and report agreement."""
-    tags, word_to_id, meta, arrays = load_saved_model(models_dir)
-    unk_mode = str(meta["unk_mode"])
+    tags, word_to_id, _, arrays, mapper = load_saved_model(models_dir)
     sentences = load_manual_sentences(manual_tsv, tags)
     gold_all: list[str] = []
     ann1_all: list[str] = []
@@ -210,7 +208,7 @@ def score_manual_gpac(
         gold_all.extend(gold)
         pred, _, trace = viterbi_decode(
             words, tags, arrays["log_pi"], arrays["log_A"], arrays["log_B"],
-            word_to_id, unk_mode=unk_mode, return_trace=True,
+            word_to_id, mapper, return_trace=True,
         )
         assert trace is not None
         pred_all.extend(pred)

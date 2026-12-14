@@ -9,6 +9,7 @@ from typing import Sequence
 import numpy as np
 
 from text_norm import map_unknown_token, tokenize_raw_sentence
+from unknown import FamilyMapper, Mapper, rule_mapper
 
 
 @dataclass
@@ -28,7 +29,7 @@ class ViterbiTrace:
 def resolve_word_ids(
     words: Sequence[str],
     word_to_id: dict[str, int],
-    unk_mode: str = "single",
+    mapper: Mapper = map_unknown_token,
 ) -> tuple[list[int], list[str], list[bool]]:
     """Map surface words to vocabulary indices, tracking <UNK> substitutions."""
     token_ids: list[int] = []
@@ -41,7 +42,7 @@ def resolve_word_ids(
             mapped_tokens.append(w)
             is_unknown.append(False)
         else:
-            bucket = map_unknown_token(w, mode=unk_mode)
+            bucket = mapper(w)
             token_ids.append(word_to_id[bucket])
             mapped_tokens.append(bucket)
             is_unknown.append(True)
@@ -56,7 +57,7 @@ def viterbi_decode(
     log_A: np.ndarray,
     log_B: np.ndarray,
     word_to_id: dict[str, int],
-    unk_mode: str = "single",
+    mapper: Mapper = map_unknown_token,
     return_trace: bool = False,
 ) -> tuple[list[str], float, ViterbiTrace | None]:
     """Decode the highest-joint-probability tag sequence in log space.
@@ -69,7 +70,7 @@ def viterbi_decode(
         return [], 0.0, None
 
     n_tags = len(tags)
-    token_ids, mapped_tokens, is_unknown = resolve_word_ids(words, word_to_id, unk_mode=unk_mode)
+    token_ids, mapped_tokens, is_unknown = resolve_word_ids(words, word_to_id, mapper)
 
     v_matrix = np.empty((n_tags, n), dtype=np.float64)
     bp_matrix = np.full((n_tags, n), -1, dtype=np.int64)
@@ -122,11 +123,11 @@ def raw_path_probability(
     A: np.ndarray,
     B: np.ndarray,
     word_to_id: dict[str, int],
-    unk_mode: str = "single",
+    mapper: Mapper = map_unknown_token,
 ) -> tuple[float, float]:
     """Multiply raw probabilities along one path to demonstrate float64 underflow vs log score."""
     tag_to_id = {t: idx for idx, t in enumerate(tags)}
-    token_ids, _, _ = resolve_word_ids(words, word_to_id, unk_mode=unk_mode)
+    token_ids, _, _ = resolve_word_ids(words, word_to_id, mapper)
 
     t0 = tag_to_id[tag_sequence[0]]
     raw_prod = float(pi[t0] * B[t0, token_ids[0]])
@@ -169,13 +170,19 @@ def load_tsv_sentences(tsv_path: Path) -> list[tuple[int, list[str], list[str]]]
     return sentences
 
 
-def load_saved_model(models_dir: Path) -> tuple[list[str], dict[str, int], dict[str, object], dict[str, np.ndarray]]:
+def load_saved_model(models_dir: Path) -> tuple[list[str], dict[str, int], dict[str, object], dict[str, np.ndarray], Mapper]:
     """Load saved HMM arrays and metadata from disk without retraining."""
     meta = json.loads((models_dir / "hmm_meta.json").read_text(encoding="utf-8"))
-    arrays = dict(np.load(models_dir / "hmm_model.npz"))
+    with np.load(models_dir / "hmm_model.npz") as data:
+        arrays = dict(data)
     tags = list(meta["tags"])
     word_to_id = {w: i for i, w in enumerate(meta["vocab"])}
-    return tags, word_to_id, meta, arrays
+    if meta["unk_mode"] == "family":
+        buckets = meta["vocab"][meta["vocab_size_known"]:]
+        mapper = FamilyMapper.from_arrays(buckets, arrays)
+    else:
+        mapper = rule_mapper(meta["unk_mode"])
+    return tags, word_to_id, meta, arrays, mapper
 
 
 def run_mini_worked_example() -> dict[str, object]:
@@ -199,7 +206,7 @@ def run_mini_worked_example() -> dict[str, object]:
 
     pred_tags, best_log_prob, trace = viterbi_decode(
         words, tags, np.log(pi), np.log(A), np.log(B), word_to_id,
-        unk_mode="single", return_trace=True,
+        return_trace=True,
     )
     assert trace is not None
     # Compare every cell at the report's precision, including paths that did not win.
@@ -245,8 +252,7 @@ def run_viterbi_demos(
     """Generate Viterbi deliverables: compact trace verification, underflow demo, and 3+ Amharic sentences."""
     vit_dir = outputs_dir / "viterbi"
     vit_dir.mkdir(parents=True, exist_ok=True)
-    tags, word_to_id, meta, arrays = load_saved_model(models_dir)
-    unk_mode = str(meta["unk_mode"])
+    tags, word_to_id, _, arrays, mapper = load_saved_model(models_dir)
     val_sentences = load_tsv_sentences(processed_dir / "val.tsv")
 
     mini_res = run_mini_worked_example()
@@ -256,11 +262,11 @@ def run_viterbi_demos(
     long_sid, long_words, _ = by_len[0]
     long_pred, long_log_prob, _ = viterbi_decode(
         long_words, tags, arrays["log_pi"], arrays["log_A"], arrays["log_B"],
-        word_to_id, unk_mode=unk_mode,
+        word_to_id, mapper,
     )
     raw_prod_61, log_check_61 = raw_path_probability(
         long_words, long_pred, tags, arrays["pi"], arrays["A"], arrays["B"],
-        word_to_id, unk_mode=unk_mode,
+        word_to_id, mapper,
     )
     assert math.isclose(long_log_prob, log_check_61, rel_tol=1e-9)
 
@@ -268,11 +274,11 @@ def run_viterbi_demos(
     compound_words = by_len[0][1][:-1] + by_len[1][1]
     comp_pred, comp_log_prob, _ = viterbi_decode(
         compound_words, tags, arrays["log_pi"], arrays["log_A"], arrays["log_B"],
-        word_to_id, unk_mode=unk_mode,
+        word_to_id, mapper,
     )
     comp_raw_prod, comp_log_check = raw_path_probability(
         compound_words, comp_pred, tags, arrays["pi"], arrays["A"], arrays["B"],
-        word_to_id, unk_mode=unk_mode,
+        word_to_id, mapper,
     )
     assert math.isclose(comp_log_prob, comp_log_check, rel_tol=1e-9)
     assert comp_raw_prod == 0.0
@@ -288,7 +294,7 @@ def run_viterbi_demos(
         tokens = tokenize_raw_sentence(raw_sent)
         pred, log_p, trace = viterbi_decode(
             tokens, tags, arrays["log_pi"], arrays["log_A"], arrays["log_B"],
-            word_to_id, unk_mode=unk_mode, return_trace=True,
+            word_to_id, mapper, return_trace=True,
         )
         assert trace is not None
         demo_outputs.append({

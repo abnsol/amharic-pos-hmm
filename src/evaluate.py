@@ -78,8 +78,7 @@ def run_test_evaluation(
     """Evaluate saved HMM+Viterbi and MFT baseline once on WIC test.tsv."""
     eval_dir = outputs_dir / "evaluation"
     eval_dir.mkdir(parents=True, exist_ok=True)
-    tags, word_to_id, meta, arrays = load_saved_model(models_dir)
-    unk_mode = str(meta["unk_mode"])
+    tags, word_to_id, meta, arrays, mapper = load_saved_model(models_dir)
 
     train_sentences = load_tsv_sentences(processed_dir / "train.tsv")
     test_sentences = load_tsv_sentences(processed_dir / "test.tsv")
@@ -92,21 +91,24 @@ def run_test_evaluation(
     y_pred_mft_k: list[str] = []
     hmm_known_flags: list[bool] = []
     mft_all_known_flags: list[bool] = []
+    # Keep the two allowed cutoffs comparable on exactly the same tokens.
+    groups = ("unseen", "once", "twice", "three_or_more")
     by_training_frequency = {
         group: {"tokens": 0, "hmm_correct": 0, "mft_correct": 0}
-        for group in ("unseen", "once", "twice_or_more")
+        for group in groups
     }
+    errors = []
 
-    for _, words, gold in test_sentences:
+    for sid, words, gold in test_sentences:
         pred_hmm, _, trace = viterbi_decode(
             words, tags, arrays["log_pi"], arrays["log_A"], arrays["log_B"],
-            word_to_id, unk_mode=unk_mode, return_trace=True,
+            word_to_id, mapper, return_trace=True,
         )
         assert trace is not None
 
         y_true.extend(gold)
         y_pred_hmm.extend(pred_hmm)
-        for w, g, h, unknown in zip(words, gold, pred_hmm, trace.is_unknown):
+        for i, (w, g, h, unknown) in enumerate(zip(words, gold, pred_hmm, trace.is_unknown)):
             freq = frequencies.get(w, 0)
             mft = mft_all.get(w, mft_default)
             y_pred_mft.append(mft)
@@ -114,12 +116,18 @@ def run_test_evaluation(
             hmm_known_flags.append(not unknown)
             mft_all_known_flags.append(freq > 0)
 
-            # Unlike HMM, full MFT remembers singletons. Compare both on identical tokens.
-            group = "unseen" if freq == 0 else "once" if freq == 1 else "twice_or_more"
-            row = by_training_frequency[group]
+            if g != h:
+                errors.append((sid, i + 1, w, freq, trace.mapped_tokens[i], g, h, mft))
+            row = by_training_frequency[groups[min(freq, 3)]]
             row["tokens"] += 1
             row["hmm_correct"] += int(h == g)
             row["mft_correct"] += int(mft == g)
+
+    # Retain the exact evidence for the error analysis without decoding test again.
+    with (eval_dir / "wic_errors.tsv").open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.writer(fh, delimiter="\t", lineterminator="\n")
+        writer.writerow(["sentence_id", "position", "word", "train_count", "observation", "gold", "hmm", "mft"])
+        writer.writerows(errors)
 
     for row in by_training_frequency.values():
         total = row["tokens"]
@@ -137,7 +145,7 @@ def run_test_evaluation(
         y_true, y_pred_hmm, labels=tags, zero_division=0
     )
     with (eval_dir / "per_tag_metrics.csv").open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.writer(fh)
+        writer = csv.writer(fh, lineterminator="\n")
         writer.writerow(["Tag", "Support", "Precision", "Recall", "F1"])
         for tag, sup, p, r, f1 in sorted(
             zip(tags, sup_arr, p_arr, r_arr, f1_arr),
@@ -146,7 +154,7 @@ def run_test_evaluation(
             writer.writerow([tag, int(sup), f"{p:.4f}", f"{r:.4f}", f"{f1:.4f}"])
 
     systems = [
-        (f"HMM + Viterbi (unk={unk_mode}, k={meta['k']}, alpha={meta['alpha']})", hmm_scores),
+        (f"HMM + Viterbi (unk={meta['unk_mode']}, k={meta['k']}, alpha={meta['alpha']})", hmm_scores),
         ("Most-Frequent-Tag Baseline (freq >= 1)", mft_scores),
         (f"Most-Frequent-Tag Baseline (HMM vocab k={meta['k']})", mft_k_scores),
     ]
@@ -162,7 +170,7 @@ def run_test_evaluation(
                 f"{scores['macro_f1_active']:.4f}", f"{scores['macro_f1_all31']:.4f}", f"{scores['weighted_f1']:.4f}",
             ])
 
-    # Confusion matrix (31x31 saved as row-normalised CSV + active-tag heatmap PNG)
+    # Keep all 31 tags, including predictions with no matching gold row.
     cm_counts = confusion_matrix(y_true, y_pred_hmm, labels=tags)
     row_sums = cm_counts.sum(axis=1, keepdims=True)
     cm_norm = np.divide(
@@ -173,7 +181,7 @@ def run_test_evaluation(
     )
 
     with (eval_dir / "confusion_matrix_norm.csv").open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.writer(fh)
+        writer = csv.writer(fh, lineterminator="\n")
         writer.writerow(["Gold \\ Pred"] + tags)
         for i, gtag in enumerate(tags):
             writer.writerow([gtag] + [f"{cm_norm[i, j]:.4f}" for j in range(len(tags))])
@@ -192,16 +200,11 @@ def run_test_evaluation(
     confusions.sort(key=lambda c: -c["count"])
     top5_confusions = confusions[:5]
 
-    # Plot row-normalised confusion matrix over tags present in test ground truth
-    present_idx = [i for i, c in enumerate(row_sums.ravel()) if c > 0]
-    present_labels = [tags[i] for i in present_idx]
-    cm_plot = cm_norm[np.ix_(present_idx, present_idx)]
-
     fig, ax = plt.subplots(figsize=(14, 11))
     sns.heatmap(
-        cm_plot,
-        xticklabels=present_labels,
-        yticklabels=present_labels,
+        cm_norm,
+        xticklabels=tags,
+        yticklabels=tags,
         cmap="Blues",
         vmin=0.0,
         vmax=1.0,

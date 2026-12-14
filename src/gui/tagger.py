@@ -29,8 +29,7 @@ class LoadedPOSTagger:
     """Wrapper holding pre-trained HMM parameters loaded once from disk."""
 
     def __init__(self, models_dir: Path) -> None:
-        self.tags, self.word_to_id, self.meta, self.arrays = load_saved_model(models_dir)
-        self.unk_mode = str(self.meta["unk_mode"])
+        self.tags, self.word_to_id, self.meta, self.arrays, self.mapper = load_saved_model(models_dir)
         self.tag_to_id = {t: i for i, t in enumerate(self.tags)}
 
     def tag_text(self, text: str) -> dict[str, object]:
@@ -58,7 +57,7 @@ class LoadedPOSTagger:
             self.arrays["log_A"],
             self.arrays["log_B"],
             self.word_to_id,
-            unk_mode=self.unk_mode,
+            self.mapper,
             return_trace=True,
         )
         assert trace is not None

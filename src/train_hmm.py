@@ -14,18 +14,18 @@ import numpy as np
 import seaborn as sns
 from sklearn.metrics import f1_score
 
-from text_norm import MORPH14_UNK_BUCKETS, SURFACE_UNK_BUCKETS, UNK_TOKEN, map_unknown_token
+from unknown import RULE_BUCKETS, FamilyMapper, Mapper, fit_family, rule_mapper
 from viterbi import load_tsv_sentences, viterbi_decode
 
 ALPHAS = (1.0, 0.1, 0.01, 0.001, 0.0001)
 K_THRESHOLDS = (1, 2)
-UNK_MODES = ("single", "surface6", "morph14")
+UNK_MODES = (*RULE_BUCKETS, "family")
 
 
 def build_vocab(
     train_sentences: list[tuple[int, list[str], list[str]]],
     k: int,
-    unk_mode: str,
+    unk_entries: list[str],
 ) -> tuple[list[str], dict[str, int], set[str]]:
     """Build training vocabulary V = {w : count(w) > k} plus reserved <UNK> entry/buckets."""
     word_counts: Counter[str] = Counter()
@@ -33,14 +33,6 @@ def build_vocab(
         word_counts.update(words)
 
     known_words = sorted(w for w, c in word_counts.items() if c > k)
-    if unk_mode == "single":
-        unk_entries = [UNK_TOKEN]
-    elif unk_mode == "surface6":
-        unk_entries = list(SURFACE_UNK_BUCKETS)
-    elif unk_mode == "morph14":
-        unk_entries = list(MORPH14_UNK_BUCKETS)
-    else:
-        raise ValueError(f"Unknown unk_mode: {unk_mode!r}")
     vocab = known_words + unk_entries
     word_to_id = {w: idx for idx, w in enumerate(vocab)}
     return vocab, word_to_id, set(known_words)
@@ -51,7 +43,7 @@ def count_training_events(
     tags: list[str],
     word_to_id: dict[str, int],
     known_words: set[str],
-    unk_mode: str,
+    mapper: Mapper,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Collect sentence starts, within-sentence transitions and emissions from training only."""
     tag_to_id = {t: idx for idx, t in enumerate(tags)}
@@ -70,7 +62,7 @@ def count_training_events(
 
         for i, (w, t) in enumerate(zip(words, sent_tags)):
             t_id = tag_to_id[t]
-            w_sym = w if w in known_words else map_unknown_token(w, mode=unk_mode)
+            w_sym = w if w in known_words else mapper(w)
             c_emit[t_id, word_to_id[w_sym]] += 1.0
 
             # Never count transitions across sentence boundaries; C(t', .) excludes sentence-final t'.
@@ -111,7 +103,7 @@ def evaluate_on_validation(
     pi: np.ndarray,
     A: np.ndarray,
     B: np.ndarray,
-    unk_mode: str,
+    mapper: Mapper,
 ) -> dict[str, float]:
     """Decode validation sentences with Viterbi and compute accuracy and macro F1."""
     log_pi = np.log(pi)
@@ -124,7 +116,7 @@ def evaluate_on_validation(
     unk_correct = unk_total = 0
 
     for _, words, gold in val_sentences:
-        pred, _, _ = viterbi_decode(words, tags, log_pi, log_A, log_B, word_to_id, unk_mode=unk_mode)
+        pred, _, _ = viterbi_decode(words, tags, log_pi, log_A, log_B, word_to_id, mapper)
         for w, g, p in zip(words, gold, pred):
             y_true.append(g)
             y_pred.append(p)
@@ -157,6 +149,7 @@ def save_training_deliverables(
     A: np.ndarray,
     B: np.ndarray,
     best_cfg: dict[str, object],
+    family: FamilyMapper | None,
     models_dir: Path,
     outputs_dir: Path,
 ) -> None:
@@ -174,6 +167,7 @@ def save_training_deliverables(
         log_pi=np.log(pi),
         log_A=np.log(A),
         log_B=np.log(B),
+        **(family.to_arrays() if family else {}),
     )
     meta = {
         **best_cfg,
@@ -190,7 +184,7 @@ def save_training_deliverables(
 
     # 1. pi table
     with (hmm_dir / "pi.csv").open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.writer(fh)
+        writer = csv.writer(fh, lineterminator="\n")
         writer.writerow(["Tag", "Start Count", "Pi Probability"])
         order = np.argsort(-pi)
         for idx in order:
@@ -254,18 +248,23 @@ def run_training_and_tuning(
     tuning_rows: list[dict[str, object]] = []
     cached = {}
 
+    family = fit_family(train_sentences, tags)
     for unk_mode in UNK_MODES:
+        if unk_mode == "family":
+            entries, mapper = family.buckets, family
+        else:
+            entries, mapper = list(RULE_BUCKETS[unk_mode]), rule_mapper(unk_mode)
         for k in K_THRESHOLDS:
-            vocab, word_to_id, known_words = build_vocab(train_sentences, k=k, unk_mode=unk_mode)
+            vocab, word_to_id, known_words = build_vocab(train_sentences, k, entries)
             c_init, c_trans, c_emit = count_training_events(
-                train_sentences, tags, word_to_id, known_words, unk_mode=unk_mode,
+                train_sentences, tags, word_to_id, known_words, mapper,
             )
             cached[(unk_mode, k)] = (vocab, known_words, c_init, c_trans, c_emit)
 
             for alpha in ALPHAS:
                 pi, A, B = smooth_parameters(c_init, c_trans, c_emit, alpha=alpha)
                 metrics = evaluate_on_validation(
-                    val_sentences, tags, word_to_id, known_words, pi, A, B, unk_mode=unk_mode,
+                    val_sentences, tags, word_to_id, known_words, pi, A, B, mapper,
                 )
                 tuning_rows.append({
                     "unk_mode": unk_mode,
@@ -280,7 +279,7 @@ def run_training_and_tuning(
     hmm_dir.mkdir(parents=True, exist_ok=True)
     tuning_path = hmm_dir / "validation_tuning.csv"
     with tuning_path.open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=list(tuning_rows[0].keys()))
+        writer = csv.DictWriter(fh, fieldnames=list(tuning_rows[0].keys()), lineterminator="\n")
         writer.writeheader()
         writer.writerows(tuning_rows)
 
@@ -298,6 +297,7 @@ def run_training_and_tuning(
         pi=pi,
         A=A,
         B=B,
+        family=family if best_row["unk_mode"] == "family" else None,
         best_cfg={
             "unk_mode": best_row["unk_mode"],
             "k": best_row["k"],
