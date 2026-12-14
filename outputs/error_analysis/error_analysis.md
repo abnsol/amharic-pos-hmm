@@ -19,8 +19,6 @@ The [saved model](../../models/hmm_model.npz) supplies the probabilities below. 
 - **Gold tag:** `ADJ` | **Predicted tag:** `N`
 - **Likely cause:** Training contains 312 instances of `ደረጃ/N` and just one of `ደረጃ/ADJ`. Here both the emission and the transition from the preceding prediction `ላቀ/N` favor `N`.
 
-We checked how often the same context had appeared in training. On **validation**, 1,238 mistakes involved known words that had more than one training tag. For 1,062 of those mistakes (85.8%), we had never seen that exact sequence of previous word, target word and next word. Knowing a word did not mean knowing its context.
-
 ---
 
 ## 2. Unknown Words from Rich Amharic Morphology
@@ -86,20 +84,6 @@ For `family` at $k=2$, add-$\alpha$ smoothing adds $31\alpha$ to the initial den
 | **0.0001** | **89.03%** | **0.6830** |
 
 We selected 0.0001 by accuracy. It produced only four more correct validation predictions than 0.001 (17,050 vs 17,046).
-
----
-
-## 8. Alternatives We Tested on Validation
-
-The `ሲሆን` error in §5 illustrates how a frequent tag sequence can favor the wrong reading. We tested transition interpolation on **Morph25 with learned affixes, before adding word families**. We held $k=2$ and $\alpha=0.0001$ fixed.
-
-| Transition estimate | Accuracy | Macro F1 (31 tags) |
-| :--- | ---: | ---: |
-| Required add-α transition | 88.50% | 0.6645 |
-| 10% transition + 90% overall training tag frequency | 89.18% | 0.6414 |
-| Tag frequency alone, ignoring the previous tag | 89.21% | 0.6360 |
-
-Interpolation gained 130 correct predictions on known words, with no net gain on unknowns. Both alternatives lowered macro F1 and departed from the required formula. Adding word families instead preserved that formula and gained 102 correct predictions, 99 of them on unknown words. Expanding Morph25 to Morph30 then added only six more correct predictions and lowered macro F1 from 0.6830 to 0.6786, so we kept Morph25.
 
 ---
 

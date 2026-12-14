@@ -229,7 +229,7 @@ WIC supplies token boundaries that cannot always be inferred from raw text. For 
 ## 5. Results
 
 ### 5.1 WIC Test Set Evaluation & Baseline Comparison
-We fixed the model settings on validation before scoring the 852 WIC test sentences. The same test split had been evaluated for the earlier version of the tagger. This is an updated result on that split, not an independent second test.
+We selected the model settings on validation and evaluated the final HMM on 852 WIC test sentences. The test split was used more than once.
 
 Full MFT chooses the most frequent training tag for each word, breaks ties alphabetically and uses `N` for unseen words. Vocabulary-matched MFT also defaults to `N` for words that the HMM treats as rare.
 
@@ -315,9 +315,7 @@ The [error analysis](../outputs/error_analysis/error_analysis.md) examines eight
 
 **Known words and context.** Of the 1,672 errors on known test tokens, 1,506 involved a word with multiple training tags. In WIC #38, both systems tagged `ውጭ` as a noun in `ከቁጥጥር ውጭ`, where the annotation was `PREP`. In #473, the model chose `AUX` for `ሲሆን` rather than `VP`. Although `ሲሆን` occurs 165 times as `VP` and only 20 times as `AUX`, it accounts for a larger share of all `AUX` tokens (20/800) than of all `VP` tokens (165/12,433). The HMM scores the word given the tag, not the reverse.
 
-On **validation**, 1,062 of 1,238 errors on ambiguous known words occurred in three-word contexts absent from training. Even familiar expressions varied: in `5 ሚሊየን ብር`, the middle word was tagged `NUMCR` 18 times and `N` eight times. Splitting known words by their neighbors or spelling patterns did not reliably help across five training-only folds.
-
-**Transition probabilities.** In #473, punctuation after `ሲሆን` also favors `AUX` over `VP`. Before adding word families, we tested a mix of 10% transition probability and 90% overall tag frequency. Validation accuracy rose from 88.50% to 89.18%, but macro F1 fell from 0.6645 to 0.6414. We kept the required first-order transition formula.
+**Transition probabilities.** In #473, the punctuation after `ሲሆን` also favors `AUX`. The model assigns a probability of 0.6025 to `AUX → PUNC`, compared with 0.0323 for `VP → PUNC`. Both the emission and the transition favor the wrong tag in this sentence.
 
 **Rare words and tags.** In WIC #1, the unseen verbal noun `መሟገት` received `N` instead of `VN`. In #118, `ተተክሎና` received `NC` instead of the less frequent `VC`. A shared ending alone cannot tell us whether the attached conjunction follows a noun or a verb. For `family` at $k=2$, reducing $\alpha$ from 1 to 0.0001 raised validation accuracy from 86.40% to 89.03%. We varied the smoothing of $\pi$, $A$ and $B$ together, so this comparison cannot isolate one distribution.
 
