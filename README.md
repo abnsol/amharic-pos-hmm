@@ -5,25 +5,31 @@ Dataset: Walta Information Center (`wic.vert.gz`) & General-Purpose Amharic Corp
 
 ## 1. Environment Setup
 
-Python 3 + `NumPy`, `pandas`, `Matplotlib`, `Seaborn`, and `scikit-learn` (metrics only — no HMM/POS libraries are used for training or decoding).
+Run from the repository root. The tagger uses NumPy for the HMM and Viterbi, Matplotlib/Seaborn for plots and scikit-learn for metrics only. No HMM or POS library is used.
 
 ```bash
-uv venv .venv --python python3
+uv venv .venv --python 3.9
 source .venv/bin/activate
-uv pip install numpy pandas matplotlib seaborn scikit-learn
+uv pip install numpy==2.0.2 pandas==2.3.3 matplotlib==3.9.4 seaborn==0.13.2 scikit-learn==1.6.1
 ```
 
-Place raw datasets inside `data/raw/`:
-- `data/raw/wic.vert.gz`
-- `data/raw/GPAC.txt`
+The recorded run used Python 3.9.6. For a full run, place the two course datasets in `data/raw/`:
+- [WIC](https://nlp.fi.muni.cz/projects/habit/download/wic.vert.gz) → `data/raw/wic.vert.gz` (keep compressed)
+- [GPAC](https://drive.google.com/file/d/1jEOAORylTBAiNKes_JerD6gFF7cnLFyr/view?usp=sharing) → `data/raw/GPAC.txt` (1,063,098,071 bytes)
+
+**Keep [gpac_manual_25.tsv](outputs/gpac/gpac_manual_25.tsv).** This tracked file is a fixed human-labeled input, not a generated template. Both sampling and scoring require exactly 25 distinct sentences after normalization. The pipeline verifies that they occur in GPAC, excludes them from the 500 automatic examples, and scores only adjudicated labels. It never rewrites this file.
 
 ## 2. One-Command Full Reproduction
 
-Retrains everything from raw `wic.vert.gz` and `GPAC.txt` (`seed = 42`), saves model parameters to `models/`, and reproduces every table, heatmap, worked trace, test metric, and GPAC output in `outputs/`:
+With the inputs above, one command regenerates the processed splits, model, tables, plots, worked trace, demos, WIC scores and GPAC predictions and scores. The [report](report/technical_report.md) and [error analysis](outputs/error_analysis/error_analysis.md) are written interpretations of these results.
 
 ```bash
 python src/main.py
 ```
+
+Seed 42 fixes the article split and the GPAC shuffle. Only training sentences contribute counts. The validation set selects the unknown-word strategy, threshold and smoothing by token accuracy. Use `python src/train_hmm.py` for validation experiments; do not use test or GPAC scores to choose settings.
+
+In [results.json](outputs/evaluation/results.json), `by_training_frequency` compares HMM and full MFT on identical tokens. Their usual “unknown” categories differ: with `k=1`, the HMM groups singletons with unseen words, but full MFT remembers them.
 
 ## 3. Running Individual Components
 
@@ -62,36 +68,5 @@ python src/main.py
 - **6. GPAC extraction, auto-tagging (500 sentences) & manual scoring:**
   ```bash
   python src/gpac_apply.py
-  # After filling Annotator_Tag / annotator_Tag_2 / Adjudicated_Gold_Tag in outputs/gpac/gpac_manual_25.tsv:
   python src/gpac_apply.py --score-manual
   ```
-
-## 4. Repository Layout
-
-```text
-amharic-pos-hmm/
-├── data/
-│   ├── raw/                  # wic.vert.gz, GPAC.txt (gitignored)
-│   └── processed/            # train.tsv, val.tsv, test.tsv
-├── models/                   # hmm_model.npz (full pi/A/B), hmm_meta.json
-├── outputs/                  # Organized per-component deliverables:
-│   ├── preprocessing/        # summary.csv, tag_inventory.csv, preprocessing_log.json
-│   ├── hmm/                  # pi.csv, A_matrix.csv, A_heatmap.png, B_top_words.csv, validation_tuning.csv
-│   ├── viterbi/              # demos_and_underflow.json (compact trace verification, underflow & 3+ demos)
-│   ├── tagger/               # demo_5_sentences.md
-│   ├── evaluation/           # per_tag_metrics.csv, baseline_comparison.csv, confusion_matrix_norm.csv, confusion_matrix.png, results.json
-│   ├── gpac/                 # gpac_500_tagged.tsv, gpac_stats.json, gpac_manual_25.tsv, gpac_manual_eval.json
-│   └── error_analysis/       # error_analysis.md
-├── report/                   # Technical report (Markdown + LaTeX)
-├── src/
-│   ├── text_norm.py          # Shared normalization, tokenization, <UNK> bucketing
-│   ├── preprocess.py         # WIC vertical parser & article split
-│   ├── train_hmm.py          # MLE counting, smoothing, validation tuning
-│   ├── viterbi.py            # From-scratch log-space Viterbi + demos
-│   ├── tagger.py             # CLI + local Web GUI
-│   ├── tagger_ui.html        # Web GUI frontend
-│   ├── evaluate.py           # Test evaluation & MFT baseline
-│   ├── gpac_apply.py         # GPAC extraction, tagging & manual scorer
-│   └── main.py               # One-command full pipeline runner
-└── README.md
-```
