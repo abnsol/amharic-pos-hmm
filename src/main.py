@@ -8,6 +8,7 @@ import platform
 from importlib.metadata import version
 from pathlib import Path
 
+from error_analysis import write_evidence
 from evaluate import run_test_evaluation
 from gpac_apply import MANUAL_TSV, run_gpac_application, score_manual_gpac
 from gui.tagger import LoadedPOSTagger, run_demo5
@@ -47,7 +48,8 @@ def main() -> None:
     print(f"Tagged {len(t4)} non-WIC sentences -> outputs/tagger/demo_5_sentences.md")
 
     print("\n=== [5/6] Evaluating once on WIC Test Set + MFT baseline ===")
-    t5 = run_test_evaluation(processed_dir, models_dir, outputs_dir)
+    examples = {}
+    t5 = run_test_evaluation(processed_dir, models_dir, outputs_dir, examples)
     print("WIC underflow check:", t5["underflow_demo"])
     print("HMM test scores:", json.dumps(t5["hmm_scores"], indent=2))
     print("MFT (freq>=1) test scores:", json.dumps(t5["mft_freq1_scores"], indent=2))
@@ -59,10 +61,11 @@ def main() -> None:
         f"{t6['unknown_tokens']} unknown ({t6['unknown_share_pct']}%)"
     )
 
-    manual = score_manual_gpac(MANUAL_TSV, models_dir, outputs_dir)
+    manual = score_manual_gpac(MANUAL_TSV, models_dir, outputs_dir, examples)
     print(f"Manual GPAC: {manual['correct_tokens']}/{manual['manual_tokens']} correct "
           f"({manual['accuracy']:.2%}), macro F1 = {manual['macro_f1_active']:.4f}")
 
+    write_evidence(ROOT, examples)
     manifest = {
         "python": platform.python_version(),
         "packages": {name: version(name) for name in ("numpy", "pandas", "matplotlib", "seaborn", "scikit-learn")},

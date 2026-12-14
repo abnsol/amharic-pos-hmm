@@ -12,6 +12,7 @@ from typing import Iterable
 from sklearn.metrics import cohen_kappa_score, f1_score
 
 from text_norm import merge_phrases, normalize_token, raw_sentences
+from error_analysis import CASES, Examples
 from viterbi import load_saved_model, viterbi_decode
 
 MANUAL_TSV = Path(__file__).resolve().parents[1] / "data/annotations/gpac_manual_25.tsv"
@@ -210,6 +211,7 @@ def score_manual_gpac(
     manual_tsv: Path,
     models_dir: Path,
     outputs_dir: Path,
+    examples: Examples | None = None,
 ) -> dict[str, object]:
     """Evaluate saved HMM against manually annotated GPAC sentences and report agreement."""
     tags, word_to_id, meta, arrays = load_saved_model(models_dir)
@@ -232,6 +234,8 @@ def score_manual_gpac(
             word_to_id, unk_mode=unk_mode, return_trace=True,
         )
         assert trace is not None
+        if examples is not None and sid in CASES["GPAC"]:
+            examples["GPAC", sid] = gold, trace
         pred_all.extend(pred)
         known_flags.extend(not u for u in trace.is_unknown)
         for pos, (w, g, p, u, m) in enumerate(zip(words, gold, pred, trace.is_unknown, trace.mapped_tokens), 1):

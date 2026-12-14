@@ -1,6 +1,6 @@
 # Error Analysis (WIC Test Set & GPAC)
 
-These eight errors compare the validation-selected HMM (`morph14`, $k=1$, $\alpha=0.001$) with [WIC test labels](../../data/processed/test.tsv) and [adjudicated GPAC labels](../../data/annotations/gpac_manual_25.tsv). Positions count tokens from 1, including punctuation. The [saved model](../../models/hmm_model.npz) gives the transition probabilities $A$ and emission probabilities $B$. Each comparison explains a likely influence on the winning path, not a decision made in isolation.
+These eight errors compare the validation-selected HMM (`morph14`, $k=1$, $\alpha=0.001$) with [WIC test labels](../../data/processed/test.tsv) and [adjudicated GPAC labels](../../data/annotations/gpac_manual_25.tsv). Positions count tokens from 1, including punctuation. The [saved model](../../models/hmm_model.npz) gives the transition probabilities $A$ and emission probabilities $B$. The [generated comparison table](evidence.csv) uses the predicted neighbors for both candidate tags. Its last column counts occurrences of the word and its successor as a single training token. Each comparison explains a likely influence on the winning path, not a decision made in isolation.
 
 ---
 

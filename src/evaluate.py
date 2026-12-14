@@ -18,6 +18,7 @@ from sklearn.metrics import (
     precision_recall_fscore_support,
 )
 
+from error_analysis import CASES, Examples
 from viterbi import load_saved_model, load_tsv_sentences, raw_path_probability, viterbi_decode
 
 
@@ -74,6 +75,7 @@ def run_test_evaluation(
     processed_dir: Path,
     models_dir: Path,
     outputs_dir: Path,
+    examples: Examples | None = None,
 ) -> dict[str, object]:
     """Evaluate saved HMM+Viterbi and MFT baseline once on WIC test.tsv."""
     eval_dir = outputs_dir / "evaluation"
@@ -107,6 +109,8 @@ def run_test_evaluation(
             word_to_id, unk_mode=unk_mode, return_trace=True,
         )
         assert trace is not None
+        if examples is not None and sid in CASES["WIC"]:
+            examples["WIC", sid] = gold, trace
 
         # Inspect the winning path during final evaluation, after model selection.
         raw, log_check = raw_path_probability(

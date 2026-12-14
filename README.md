@@ -31,7 +31,7 @@ The original run used Python 3.9.6. The [run manifest](outputs/run_manifest.json
 
 ## 2. One-Command Full Reproduction
 
-With the inputs above, one command regenerates the processed splits, model, tables, plots, worked trace, demos, WIC scores and GPAC predictions and scores. The [report](report/technical_report.md) and [error analysis](outputs/error_analysis/error_analysis.md) are written interpretations of these results.
+With the inputs above, one command regenerates the processed splits, model, tables, plots, worked trace, demos, WIC scores and GPAC predictions and scores. The [report](report/technical_report.md) and [error analysis](outputs/error_analysis/error_analysis.md) are written interpretations of these results. The [error comparisons](outputs/error_analysis/evidence.csv) come from the same evaluation paths.
 
 ```bash
 python src/main.py
