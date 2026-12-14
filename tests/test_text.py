@@ -1,8 +1,13 @@
 import unittest
 from pathlib import Path
 
+from gpac_apply import MANUAL_TSV, load_manual_sentences, sentence_key
 from gui.tagger import LoadedPOSTagger
+from viterbi import load_tsv_sentences
 from text_norm import merge_phrases, tokenize_raw_sentence
+
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class TokenizerTests(unittest.TestCase):
@@ -19,7 +24,7 @@ class TokenizerTests(unittest.TestCase):
         self.assertEqual(merge_phrases(words, phrases), ["ኤች አይ ቪ ኤድስ", "።"])
 
     def test_sentences_decode_independently(self):
-        tagger = LoadedPOSTagger(Path(__file__).resolve().parents[1] / "models")
+        tagger = LoadedPOSTagger(ROOT / "models")
         phrase = tagger.tag_text("በአዲስ አበባ።")["tokens"][0]
         self.assertEqual(phrase["word"], "በአዲስ አበባ")
         first, second = "ልጁ መጣ።", "የመንዲ-አሶሳ የዲዛይን ክለሳ ስራ ተጠናቋል።"
@@ -28,3 +33,12 @@ class TokenizerTests(unittest.TestCase):
         self.assertEqual(both["tokens"], a["tokens"] + b["tokens"])
         self.assertAlmostEqual(both["log_prob"], a["log_prob"] + b["log_prob"])
         self.assertEqual(tagger.tag_text("  ")["tokens"], [])
+
+    def test_gpac_gold_is_excluded_across_different_boundaries(self):
+        self.assertEqual(sentence_key(["15", "/", "2009"]), sentence_key(["15/2009"]))
+        manual = load_manual_sentences(MANUAL_TSV, LoadedPOSTagger(ROOT / "models").tags)
+        gold = {sentence_key(row[0] for row in rows) for rows in manual.values()}
+        tagged = load_tsv_sentences(ROOT / "outputs/gpac/gpac_500_tagged.tsv")
+        automatic = {sentence_key(words) for _, words, _ in tagged}
+        self.assertEqual(len(automatic), 500)
+        self.assertTrue(automatic.isdisjoint(gold))

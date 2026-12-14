@@ -11,8 +11,8 @@ from typing import Iterable
 
 from sklearn.metrics import cohen_kappa_score, f1_score
 
-from text_norm import merge_phrases, normalize_token, raw_sentences
 from error_analysis import CASES, Examples
+from text_norm import merge_phrases, normalize_token, raw_sentences
 from viterbi import load_saved_model, viterbi_decode
 
 MANUAL_TSV = Path(__file__).resolve().parents[1] / "data/annotations/gpac_manual_25.tsv"
@@ -68,13 +68,14 @@ def load_manual_sentences(manual_tsv: Path, tags: list[str]) -> dict[int, list[t
 
 def sample_gpac_sentences(
     gpac_path: Path,
-    reserved: set[str],
+    reserved: set[tuple[str, ...]],
     n_app: int = 500,
     seed: int = DEFAULT_SEED,
     n_chunks: int = 50,
     chunk_bytes: int = 120_000,
 ) -> tuple[list[list[str]], dict[str, object]]:
     """Sample automatic examples without reusing the manually labeled sentences."""
+    reserved_text = {sentence_key(words) for words in reserved}
     file_size = gpac_path.stat().st_size
     seen: set[str] = set()
     pool: list[list[str]] = []
@@ -107,15 +108,15 @@ def sample_gpac_sentences(
                     seen.add(key)
                     pool.append(tokens)
 
-    if not reserved.issubset(seen):
+    if not reserved_text.issubset(seen):
         raise ValueError("Some manual sentences are absent from the GPAC pool. Check the corpus and tokenization.")
-    if len(pool) - len(reserved) < n_app:
+    if len(pool) - len(reserved_text) < n_app:
         raise ValueError(f"Not enough distinct GPAC sentences for {n_app} automatic examples")
 
     random.Random(seed).shuffle(pool)
     # Keep existing demo IDs stable: replace only overlaps with the next eligible sentences.
-    replacements = (s for s in pool[n_app:] if sentence_key(s) not in reserved)
-    app_sentences = [next(replacements) if sentence_key(s) in reserved else s for s in pool[:n_app]]
+    replacements = (s for s in pool[n_app:] if sentence_key(s) not in reserved_text)
+    app_sentences = [next(replacements) if sentence_key(s) in reserved_text else s for s in pool[:n_app]]
 
     extraction_info = {
         "gpac_file_bytes": file_size,
@@ -125,7 +126,7 @@ def sample_gpac_sentences(
         "candidate_segments_scanned": candidates_scanned,
         "clean_dedup_pool_size": len(pool),
         "app_sentences_selected": len(app_sentences),
-        "manual_sentences_excluded": len(reserved),
+        "manual_sentences_excluded": len(reserved_text),
         "seed": seed,
     }
     return app_sentences, extraction_info
@@ -144,7 +145,7 @@ def run_gpac_application(
     unk_mode = str(meta["unk_mode"])
 
     manual = load_manual_sentences(manual_tsv, tags)
-    reserved = {sentence_key(row[0] for row in rows) for rows in manual.values()}
+    reserved = {tuple(row[0] for row in rows) for rows in manual.values()}
     app_sents, extraction_info = sample_gpac_sentences(gpac_path, reserved)
 
     phrases = set(meta.get("phrases", []))
