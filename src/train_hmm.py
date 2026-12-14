@@ -26,7 +26,7 @@ def build_vocab(
     train_sentences: list[tuple[int, list[str], list[str]]],
     k: int,
     unk_mode: str,
-) -> tuple[list[str], dict[str, int], set[str], Counter[str]]:
+) -> tuple[list[str], dict[str, int], set[str]]:
     """Build training vocabulary V = {w : count(w) > k} plus reserved <UNK> entry/buckets."""
     word_counts: Counter[str] = Counter()
     for _, words, _ in train_sentences:
@@ -43,7 +43,7 @@ def build_vocab(
         raise ValueError(f"Unknown unk_mode: {unk_mode!r}")
     vocab = known_words + unk_entries
     word_to_id = {w: idx for idx, w in enumerate(vocab)}
-    return vocab, word_to_id, set(known_words), word_counts
+    return vocab, word_to_id, set(known_words)
 
 
 def count_training_events(
@@ -52,8 +52,8 @@ def count_training_events(
     word_to_id: dict[str, int],
     known_words: set[str],
     unk_mode: str,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Collect raw MLE counts C_init, C_trans, C_emit, and C(t) from training sentences only."""
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Collect sentence starts, within-sentence transitions and emissions from training only."""
     tag_to_id = {t: idx for idx, t in enumerate(tags)}
     n_tags = len(tags)
     n_vocab = len(word_to_id)
@@ -78,8 +78,7 @@ def count_training_events(
                 next_t_id = tag_to_id[sent_tags[i + 1]]
                 c_trans[t_id, next_t_id] += 1.0
 
-    c_tag_total = c_emit.sum(axis=1)
-    return c_init, c_trans, c_emit, c_tag_total
+    return c_init, c_trans, c_emit
 
 
 def smooth_parameters(
@@ -153,7 +152,6 @@ def save_training_deliverables(
     vocab: list[str],
     known_words: set[str],
     c_init: np.ndarray,
-    c_trans: np.ndarray,
     c_emit: np.ndarray,
     pi: np.ndarray,
     A: np.ndarray,
@@ -252,17 +250,17 @@ def run_training_and_tuning(
     val_sentences = load_tsv_sentences(processed_dir / "val.tsv")
     tags = sorted({t for _, _, st in train_sentences for t in st})
 
-    # Precompute counts once per (unk_mode, k) so tuning alpha is nearly instantaneous.
+    # Reuse the same counts for all smoothing values.
     tuning_rows: list[dict[str, object]] = []
-    cached: dict[tuple[str, int], tuple[list[str], dict[str, int], set[str], np.ndarray, np.ndarray, np.ndarray]] = {}
+    cached = {}
 
     for unk_mode in UNK_MODES:
         for k in K_THRESHOLDS:
-            vocab, word_to_id, known_words, _ = build_vocab(train_sentences, k=k, unk_mode=unk_mode)
-            c_init, c_trans, c_emit, _ = count_training_events(
+            vocab, word_to_id, known_words = build_vocab(train_sentences, k=k, unk_mode=unk_mode)
+            c_init, c_trans, c_emit = count_training_events(
                 train_sentences, tags, word_to_id, known_words, unk_mode=unk_mode,
             )
-            cached[(unk_mode, k)] = (vocab, word_to_id, known_words, c_init, c_trans, c_emit)
+            cached[(unk_mode, k)] = (vocab, known_words, c_init, c_trans, c_emit)
 
             for alpha in ALPHAS:
                 pi, A, B = smooth_parameters(c_init, c_trans, c_emit, alpha=alpha)
@@ -288,7 +286,7 @@ def run_training_and_tuning(
 
     best_row = max(tuning_rows, key=lambda r: float(r["val_accuracy"]))
     best_key = (str(best_row["unk_mode"]), int(best_row["k"]))
-    vocab, word_to_id, known_words, c_init, c_trans, c_emit = cached[best_key]
+    vocab, known_words, c_init, c_trans, c_emit = cached[best_key]
     pi, A, B = smooth_parameters(c_init, c_trans, c_emit, alpha=float(best_row["alpha"]))
 
     save_training_deliverables(
@@ -296,7 +294,6 @@ def run_training_and_tuning(
         vocab=vocab,
         known_words=known_words,
         c_init=c_init,
-        c_trans=c_trans,
         c_emit=c_emit,
         pi=pi,
         A=A,
