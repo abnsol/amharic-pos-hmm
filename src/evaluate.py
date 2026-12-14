@@ -23,9 +23,8 @@ from viterbi import load_saved_model, load_tsv_sentences, viterbi_decode
 
 def build_mft_baseline(
     train_sentences: list[tuple[int, list[str], list[str]]],
-    known_words_hmm: set[str],
-) -> tuple[dict[str, str], dict[str, str], str]:
-    """Build Most-Frequent-Tag (MFT) lookup tables from training data only."""
+) -> tuple[dict[str, str], dict[str, int], str]:
+    """Return each word's most frequent tag and training count, plus the global fallback."""
     word_tag_counts: dict[str, Counter[str]] = defaultdict(Counter)
     overall_tags: Counter[str] = Counter()
 
@@ -40,8 +39,8 @@ def build_mft_baseline(
         w: min(cnts.items(), key=lambda kv: (-kv[1], kv[0]))[0]
         for w, cnts in word_tag_counts.items()
     }
-    mft_k = {w: tag for w, tag in mft_all.items() if w in known_words_hmm}
-    return mft_all, mft_k, most_freq_overall
+    frequencies = {w: sum(cnts.values()) for w, cnts in word_tag_counts.items()}
+    return mft_all, frequencies, most_freq_overall
 
 
 def score_predictions(
@@ -81,12 +80,11 @@ def run_test_evaluation(
     eval_dir.mkdir(parents=True, exist_ok=True)
     tags, word_to_id, meta, arrays = load_saved_model(models_dir)
     unk_mode = str(meta["unk_mode"])
-    known_words_hmm = {w for w in word_to_id if not w.startswith("<UNK")}
 
     train_sentences = load_tsv_sentences(processed_dir / "train.tsv")
     test_sentences = load_tsv_sentences(processed_dir / "test.tsv")
 
-    mft_all, mft_k, mft_default = build_mft_baseline(train_sentences, known_words_hmm)
+    mft_all, frequencies, mft_default = build_mft_baseline(train_sentences)
 
     y_true: list[str] = []
     y_pred_hmm: list[str] = []
@@ -94,6 +92,10 @@ def run_test_evaluation(
     y_pred_mft_k: list[str] = []
     hmm_known_flags: list[bool] = []
     mft_all_known_flags: list[bool] = []
+    by_training_frequency = {
+        group: {"tokens": 0, "hmm_correct": 0, "mft_correct": 0}
+        for group in ("unseen", "once", "twice_or_more")
+    }
 
     for _, words, gold in test_sentences:
         pred_hmm, _, trace = viterbi_decode(
@@ -102,17 +104,29 @@ def run_test_evaluation(
         )
         assert trace is not None
 
-        pred_mft = [mft_all.get(w, mft_default) for w in words]
-        pred_mft_k = [mft_k.get(w, mft_default) for w in words]
-
         y_true.extend(gold)
         y_pred_hmm.extend(pred_hmm)
-        y_pred_mft.extend(pred_mft)
-        y_pred_mft_k.extend(pred_mft_k)
-        hmm_known_flags.extend(not u for u in trace.is_unknown)
-        mft_all_known_flags.extend(w in mft_all for w in words)
+        for w, g, h, unknown in zip(words, gold, pred_hmm, trace.is_unknown):
+            freq = frequencies.get(w, 0)
+            mft = mft_all.get(w, mft_default)
+            y_pred_mft.append(mft)
+            y_pred_mft_k.append(mft_default if unknown else mft)
+            hmm_known_flags.append(not unknown)
+            mft_all_known_flags.append(freq > 0)
 
-    active_tags = sorted(set(y_true) | set(y_pred_hmm) | set(y_pred_mft))
+            # Unlike HMM, full MFT remembers singletons. Compare both on identical tokens.
+            group = "unseen" if freq == 0 else "once" if freq == 1 else "twice_or_more"
+            row = by_training_frequency[group]
+            row["tokens"] += 1
+            row["hmm_correct"] += int(h == g)
+            row["mft_correct"] += int(mft == g)
+
+    for row in by_training_frequency.values():
+        total = row["tokens"]
+        row["hmm_accuracy"] = row["hmm_correct"] / total if total else None
+        row["mft_accuracy"] = row["mft_correct"] / total if total else None
+
+    active_tags = sorted(set(y_true) | set(y_pred_hmm) | set(y_pred_mft) | set(y_pred_mft_k))
 
     hmm_scores = score_predictions(y_true, y_pred_hmm, hmm_known_flags, tags, active_tags)
     mft_scores = score_predictions(y_true, y_pred_mft, mft_all_known_flags, tags, active_tags)
@@ -131,40 +145,22 @@ def run_test_evaluation(
         ):
             writer.writerow([tag, int(sup), f"{p:.4f}", f"{r:.4f}", f"{f1:.4f}"])
 
-    # Baseline comparison table
-    comparison_rows = [
-        {
-            "System": f"HMM + Viterbi (unk={unk_mode}, k={meta['k']}, alpha={meta['alpha']})",
-            "Accuracy": f"{hmm_scores['accuracy']:.4f}",
-            "Known Acc": f"{hmm_scores['known_accuracy']:.4f}",
-            "Unknown Acc": f"{hmm_scores['unknown_accuracy']:.4f}",
-            "Macro F1 (active)": f"{hmm_scores['macro_f1_active']:.4f}",
-            "Macro F1 (all 31)": f"{hmm_scores['macro_f1_all31']:.4f}",
-            "Weighted F1": f"{hmm_scores['weighted_f1']:.4f}",
-        },
-        {
-            "System": "Most-Frequent-Tag Baseline (freq >= 1)",
-            "Accuracy": f"{mft_scores['accuracy']:.4f}",
-            "Known Acc": f"{mft_scores['known_accuracy']:.4f}",
-            "Unknown Acc": f"{mft_scores['unknown_accuracy']:.4f}",
-            "Macro F1 (active)": f"{mft_scores['macro_f1_active']:.4f}",
-            "Macro F1 (all 31)": f"{mft_scores['macro_f1_all31']:.4f}",
-            "Weighted F1": f"{mft_scores['weighted_f1']:.4f}",
-        },
-        {
-            "System": "Most-Frequent-Tag Baseline (HMM vocab k=1)",
-            "Accuracy": f"{mft_k_scores['accuracy']:.4f}",
-            "Known Acc": f"{mft_k_scores['known_accuracy']:.4f}",
-            "Unknown Acc": f"{mft_k_scores['unknown_accuracy']:.4f}",
-            "Macro F1 (active)": f"{mft_k_scores['macro_f1_active']:.4f}",
-            "Macro F1 (all 31)": f"{mft_k_scores['macro_f1_all31']:.4f}",
-            "Weighted F1": f"{mft_k_scores['weighted_f1']:.4f}",
-        },
+    systems = [
+        (f"HMM + Viterbi (unk={unk_mode}, k={meta['k']}, alpha={meta['alpha']})", hmm_scores),
+        ("Most-Frequent-Tag Baseline (freq >= 1)", mft_scores),
+        (f"Most-Frequent-Tag Baseline (HMM vocab k={meta['k']})", mft_k_scores),
     ]
     with (eval_dir / "baseline_comparison.csv").open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=list(comparison_rows[0].keys()))
-        writer.writeheader()
-        writer.writerows(comparison_rows)
+        writer = csv.writer(fh, lineterminator="\n")
+        writer.writerow(["System", "Accuracy", "Known Tokens", "Known Acc", "Unknown Tokens", "Unknown Acc",
+                         "Macro F1 (active)", "Macro F1 (all 31)", "Weighted F1"])
+        for name, scores in systems:
+            writer.writerow([
+                name, f"{scores['accuracy']:.4f}",
+                scores["known_tokens"], f"{scores['known_accuracy']:.4f}",
+                scores["unknown_tokens"], f"{scores['unknown_accuracy']:.4f}",
+                f"{scores['macro_f1_active']:.4f}", f"{scores['macro_f1_all31']:.4f}", f"{scores['weighted_f1']:.4f}",
+            ])
 
     # Confusion matrix (31x31 saved as row-normalised CSV + active-tag heatmap PNG)
     cm_counts = confusion_matrix(y_true, y_pred_hmm, labels=tags)
@@ -227,7 +223,8 @@ def run_test_evaluation(
         "active_tags_count": len(active_tags),
         "hmm_scores": hmm_scores,
         "mft_freq1_scores": mft_scores,
-        "mft_k1_scores": mft_k_scores,
+        f"mft_k{meta['k']}_scores": mft_k_scores,
+        "by_training_frequency": by_training_frequency,
         "delta_vs_mft_freq1": {
             "accuracy_gain": hmm_scores["accuracy"] - mft_scores["accuracy"],
             "macro_f1_active_gain": hmm_scores["macro_f1_active"] - mft_scores["macro_f1_active"],

@@ -32,6 +32,29 @@
     "macro_f1_all31": 0.5229425555299367,
     "weighted_f1": 0.7857705886859825
   },
+  "by_training_frequency": {
+    "unseen": {
+      "tokens": 2671,
+      "hmm_correct": 1855,
+      "mft_correct": 741,
+      "hmm_accuracy": 0.6944964432796705,
+      "mft_accuracy": 0.27742418569824034
+    },
+    "once": {
+      "tokens": 1081,
+      "hmm_correct": 747,
+      "mft_correct": 862,
+      "hmm_accuracy": 0.6910268270120259,
+      "mft_accuracy": 0.7974098057354302
+    },
+    "twice_or_more": {
+      "tokens": 17459,
+      "hmm_correct": 15675,
+      "mft_correct": 15834,
+      "hmm_accuracy": 0.897817744429807,
+      "mft_accuracy": 0.9069247952345495
+    }
+  },
   "delta_vs_mft_freq1": {
     "accuracy_gain": 0.039602093253500614,
     "macro_f1_active_gain": 0.04500256618566345,
