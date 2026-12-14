@@ -89,6 +89,20 @@ We selected 0.0001 by accuracy. It produced only four more correct validation pr
 
 ---
 
+## 8. Alternatives We Tested on Validation
+
+The `ሲሆን` error in §5 illustrates how a frequent tag sequence can favor the wrong reading. We tested transition interpolation on **Morph25 with learned affixes, before adding word families**. We held $k=2$ and $\alpha=0.0001$ fixed.
+
+| Transition estimate | Accuracy | Macro F1 (31 tags) |
+| :--- | ---: | ---: |
+| Required add-α transition | 88.50% | 0.6645 |
+| 10% transition + 90% overall training tag frequency | 89.18% | 0.6414 |
+| Tag frequency alone, ignoring the previous tag | 89.21% | 0.6360 |
+
+Interpolation gained 130 correct predictions on known words, with no net gain on unknowns. Both alternatives lowered macro F1 and departed from the required formula. Adding word families instead preserved that formula and gained 102 correct predictions, 99 of them on unknown words. Expanding Morph25 to Morph30 then added only six more correct predictions and lowered macro F1 from 0.6830 to 0.6786, so we kept Morph25.
+
+---
+
 ## Concrete Improvement Suggestions
 1. Compare the current mapper with a morphological analyzer that distinguishes a verb stem plus `-ና` from a noun plus `-ና`. Keep one prediction per original token and measure `VC` precision and recall on validation.
 2. Identify multiword expressions from training alone and measure both correct and incorrect merges before changing raw tokenization. Preserve supplied token boundaries for scoring.
