@@ -270,18 +270,21 @@ def select_phrases(train, validation, known_words, output: Path) -> list[str]:
         (words, boundaries(words), tokenize_raw_sentence(" ".join(words)))
         for _, words, _ in validation
     ]
+    best = set()
     best_f1 = -1
     with output.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh, lineterminator="\n")
-        writer.writerow(["min_share", "phrases", "exact_sentences", "precision", "recall", "f1"])
+        writer.writerow(["min_share", "phrases", "exact_sentences", "precision", "recall", "f1", "tokens", "unknown_tokens"])
         for cutoff in (None, 1.0, 0.75, 0.5, 0.25, 0.0):
             phrases = {
                 w for w, n in joined.items()
                 if cutoff is not None and n / (n + separate[w]) >= cutoff
             }
-            correct = predicted = gold = exact = 0
+            correct = predicted = gold = exact = total = unknown = 0
             for words, expected, raw in samples:
                 tokens = merge_phrases(raw, phrases)
+                total += len(tokens)
+                unknown += sum(token not in known_words for token in tokens)
                 actual = boundaries(tokens)
                 correct += len(expected & actual)
                 predicted += len(actual)
@@ -290,7 +293,7 @@ def select_phrases(train, validation, known_words, output: Path) -> list[str]:
             precision = correct / predicted if predicted else 0
             recall = correct / gold if gold else 0
             f1 = 2 * correct / (predicted + gold) if predicted + gold else 0
-            writer.writerow([cutoff, len(phrases), exact, precision, recall, f1])
+            writer.writerow([cutoff, len(phrases), exact, precision, recall, f1, total, unknown])
             if f1 > best_f1:
                 best_f1 = f1
                 best = phrases
@@ -354,12 +357,9 @@ def run_training_and_tuning(
     independent = np.broadcast_to(prior, A.shape)
     word_to_id = {word: i for i, word in enumerate(vocab)}
     comparison = {}
-    for name, initial, transitions in (
-        ("independent", prior, independent),
-        ("independent_with_pi", pi, independent),
-    ):
+    for name, initial in (("independent", prior), ("independent_with_pi", pi)):
         comparison[name] = evaluate_on_validation(
-            val_sentences, tags, word_to_id, known_words, initial, transitions, B, best_key[0],
+            val_sentences, tags, word_to_id, known_words, initial, independent, B, best_key[0],
         )
     comparison["hmm"] = {k: v for k, v in best_row.items() if k.startswith("val_")}
     (hmm_dir / "validation_ablation.json").write_text(json.dumps(comparison, indent=2), encoding="utf-8")
