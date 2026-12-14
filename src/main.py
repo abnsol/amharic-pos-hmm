@@ -35,7 +35,7 @@ def main() -> None:
     print("\n=== [3/6] Running Viterbi demos & underflow verification ===")
     t3 = run_viterbi_demos(processed_dir, models_dir, outputs_dir)
     print("Mini worked trace match:", t3["mini_worked_example"]["matches_hand_trace"])
-    print("Underflow check (110 tokens):", t3["underflow_demo"]["compound_long_sentence_underflow"])
+    print("Synthetic underflow check:", t3["underflow_demo"]["compound_long_sentence_underflow"])
 
     print("\n=== [4/6] Running Integrated Tagger 5-sentence demo ===")
     tagger = LoadedPOSTagger(models_dir)

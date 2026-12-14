@@ -8,7 +8,7 @@ from typing import Sequence
 
 import numpy as np
 
-from text_norm import map_unknown_token, normalize_token
+from text_norm import map_unknown_token, tokenize_raw_sentence
 
 
 @dataclass
@@ -61,8 +61,8 @@ def viterbi_decode(
 ) -> tuple[list[str], float, ViterbiTrace | None]:
     """Decode the highest-joint-probability tag sequence in log space.
 
-    Time complexity:  O(n * |T|^2)
-    Memory complexity: O(n * |T|)
+    Time: O(n * |T|^2)
+    Memory: O(n * |T|) for scores and backpointers plus O(|T|^2) for temporary pair scores.
     """
     n = len(words)
     if n == 0:
@@ -179,9 +179,10 @@ def load_saved_model(models_dir: Path) -> tuple[list[str], dict[str, int], dict[
 
 
 def run_mini_worked_example() -> dict[str, object]:
-    """Verify exact match between the compact 3-tag hand-traceable example and viterbi_decode."""
+    """Check the teaching HMM against the hand trace in report §4.4, not the trained WIC model."""
     tags = ["N", "V", "PUNC"]
-    vocab = ["ልጁ", "መጽሐፍ", "አነበበ", "።", "<UNK>"]
+    words = ["ልጁ", "መጽሐፍ", "አነበበ", "።"]
+    vocab = words + ["<UNK>"]
     word_to_id = {w: i for i, w in enumerate(vocab)}
 
     pi = np.array([0.70, 0.25, 0.05], dtype=np.float64)
@@ -196,23 +197,43 @@ def run_mini_worked_example() -> dict[str, object]:
         [0.02, 0.02, 0.02, 0.90, 0.04],
     ], dtype=np.float64)
 
-    words = ["ልጁ", "መጽሐፍ", "አነበበ", "።"]
     pred_tags, best_log_prob, trace = viterbi_decode(
         words, tags, np.log(pi), np.log(A), np.log(B), word_to_id,
         unk_mode="single", return_trace=True,
     )
     assert trace is not None
-    expected_hand_tags = ["N", "N", "V", "PUNC"]
+    # Compare every cell at the report's precision, including paths that did not win.
+    v_matrix = trace.v_matrix.round(6).tolist()
+    bp_matrix = [[tags[j] if j >= 0 else None for j in row] for row in trace.bp_matrix]
+    expected_v = [
+        [-1.406497, -3.239079, -6.457954, -9.441264],
+        [-3.688879, -4.102125, -4.548412, -9.441264],
+        [-6.907755, -7.215640, -8.370823, -5.010447],
+    ]
+    expected_bp = [[None, "N", "N", "V"], [None, "N", "N", "V"], [None, "N", "V", "V"]]
     expected_hand_prob = (0.70 * 0.35) * (0.40 * 0.40) * (0.45 * 0.60) * (0.70 * 0.90)
-    assert pred_tags == expected_hand_tags
-    assert math.isclose(best_log_prob, math.log(expected_hand_prob), rel_tol=1e-12)
+    matches_hand_trace = (
+        v_matrix == expected_v and bp_matrix == expected_bp
+        and pred_tags == ["N", "N", "V", "PUNC"]
+        and math.isclose(best_log_prob, math.log(expected_hand_prob), rel_tol=1e-12)
+    )
+    assert matches_hand_trace, "Viterbi output differs from the worked example in §4.4"
 
     return {
         "words": words,
+        "tags": tags,
+        "vocab": vocab,
+        "pi": pi.tolist(),
+        "A": A.tolist(),
+        "B": B.tolist(),
+        "v_matrix": v_matrix,
+        "bp_matrix": bp_matrix,
+        "final_argmax": pred_tags[-1],
+        "backtrack": pred_tags[::-1],
         "predicted_tags": pred_tags,
         "best_log_prob": best_log_prob,
         "linear_prob": expected_hand_prob,
-        "matches_hand_trace": True,
+        "matches_hand_trace": matches_hand_trace,
     }
 
 
@@ -243,7 +264,7 @@ def run_viterbi_demos(
     )
     assert math.isclose(long_log_prob, log_check_61, rel_tol=1e-9)
 
-    # Concatenate top-2 longest validation clauses (>= 100 tokens) to hit float64 < 1e-308 -> exact 0.0
+    # Join two validation sentences for a synthetic stress test only; no training counts change.
     compound_words = by_len[0][1][:-1] + by_len[1][1]
     comp_pred, comp_log_prob, _ = viterbi_decode(
         compound_words, tags, arrays["log_pi"], arrays["log_A"], arrays["log_B"],
@@ -264,7 +285,7 @@ def run_viterbi_demos(
     ]
     demo_outputs = []
     for raw_sent in demo_inputs:
-        tokens = [normalize_token(tok) for tok in raw_sent.split() if tok.strip()]
+        tokens = tokenize_raw_sentence(raw_sent)
         pred, log_p, trace = viterbi_decode(
             tokens, tags, arrays["log_pi"], arrays["log_A"], arrays["log_B"],
             word_to_id, unk_mode=unk_mode, return_trace=True,
@@ -285,7 +306,7 @@ def run_viterbi_demos(
         })
 
     payload = {
-        "complexity": "O(n * |T|^2) time, O(n * |T|) memory",
+        "complexity": "O(n * |T|^2) time, O(n * |T|) tables + O(|T|^2) temporary space per step",
         "mini_worked_example": mini_res,
         "underflow_demo": {
             "single_long_val_sentence": {
@@ -295,6 +316,7 @@ def run_viterbi_demos(
                 "log_space_score": long_log_prob,
             },
             "compound_long_sentence_underflow": {
+                "synthetic": True,
                 "source_val_ids": [by_len[0][0], by_len[1][0]],
                 "length_tokens": len(compound_words),
                 "raw_probability_product": comp_raw_prod,
