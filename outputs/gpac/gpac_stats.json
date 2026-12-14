@@ -1,0 +1,233 @@
+{
+  "extraction": {
+    "gpac_file_bytes": 1063098071,
+    "offsets_sampled": 50,
+    "chunk_bytes": 120000,
+    "candidate_segments_scanned": 29921,
+    "clean_dedup_pool_size": 22950,
+    "app_sentences_selected": 500,
+    "manual_sentences_selected": 25,
+    "seed": 42
+  },
+  "application_tokens": 7804,
+  "unknown_tokens": 3198,
+  "unknown_share_pct": 40.979,
+  "unknown_bucket_counts": {
+    "<UNK_OTHER>": 1527,
+    "<UNK_PREP>": 432,
+    "<UNK_YE>": 297,
+    "<UNK_CONJ_SUFF>": 233,
+    "<UNK_SUB_VP>": 185,
+    "<UNK_VN>": 140,
+    "<UNK_YE_VREL>": 106,
+    "<UNK_PUNC>": 93,
+    "<UNK_PREP_CONJ>": 59,
+    "<UNK_PREP_VP>": 42,
+    "<UNK_NUM>": 27,
+    "<UNK_VSUFF>": 25,
+    "<UNK_PLUR_N>": 17,
+    "<UNK_NUMP>": 15
+  },
+  "top_unknown_gpac_words": [
+    {
+      "word": "?",
+      "count": 35
+    },
+    {
+      "word": "(",
+      "count": 28
+    },
+    {
+      "word": ")",
+      "count": 27
+    },
+    {
+      "word": "አ",
+      "count": 13
+    },
+    {
+      "word": "ብዬ",
+      "count": 7
+    },
+    {
+      "word": "ም",
+      "count": 7
+    },
+    {
+      "word": "እኔ",
+      "count": 6
+    },
+    {
+      "word": "እንዲህ",
+      "count": 5
+    },
+    {
+      "word": "አገራት",
+      "count": 5
+    },
+    {
+      "word": "ሺህ",
+      "count": 5
+    },
+    {
+      "word": "እንግዲህ",
+      "count": 5
+    },
+    {
+      "word": "ክርስቲያን",
+      "count": 5
+    },
+    {
+      "word": "ስርአት",
+      "count": 5
+    },
+    {
+      "word": "ቤተ",
+      "count": 5
+    },
+    {
+      "word": "እኮ",
+      "count": 4
+    },
+    {
+      "word": "አንቀጽ",
+      "count": 4
+    },
+    {
+      "word": "ችሎታ",
+      "count": 4
+    },
+    {
+      "word": "ይሄ",
+      "count": 4
+    },
+    {
+      "word": "ታዲያ",
+      "count": 4
+    },
+    {
+      "word": "እ",
+      "count": 4
+    }
+  ],
+  "sample_unknown_predictions": [
+    {
+      "sentence_id": "1",
+      "word": "ዳይመንዱ",
+      "unk_bucket": "<UNK_OTHER>",
+      "predicted_tag": "N"
+    },
+    {
+      "sentence_id": "1",
+      "word": "ከትልቁ",
+      "unk_bucket": "<UNK_PREP>",
+      "predicted_tag": "NP"
+    },
+    {
+      "sentence_id": "1",
+      "word": "አንጀቷ",
+      "unk_bucket": "<UNK_OTHER>",
+      "predicted_tag": "N"
+    },
+    {
+      "sentence_id": "1",
+      "word": "ባይወጣ",
+      "unk_bucket": "<UNK_OTHER>",
+      "predicted_tag": "N"
+    },
+    {
+      "sentence_id": "1",
+      "word": "ኖሮ",
+      "unk_bucket": "<UNK_OTHER>",
+      "predicted_tag": "N"
+    },
+    {
+      "sentence_id": "1",
+      "word": "መፈጨት",
+      "unk_bucket": "<UNK_VN>",
+      "predicted_tag": "N"
+    },
+    {
+      "sentence_id": "1",
+      "word": "ስርአቷን",
+      "unk_bucket": "<UNK_OTHER>",
+      "predicted_tag": "N"
+    },
+    {
+      "sentence_id": "1",
+      "word": "ያበላሸው",
+      "unk_bucket": "<UNK_OTHER>",
+      "predicted_tag": "N"
+    },
+    {
+      "sentence_id": "1",
+      "word": "278",
+      "unk_bucket": "<UNK_NUM>",
+      "predicted_tag": "NUMCR"
+    },
+    {
+      "sentence_id": "1",
+      "word": "000",
+      "unk_bucket": "<UNK_NUM>",
+      "predicted_tag": "NUMCR"
+    },
+    {
+      "sentence_id": "1",
+      "word": "የሚያወጣ",
+      "unk_bucket": "<UNK_YE_VREL>",
+      "predicted_tag": "VREL"
+    },
+    {
+      "sentence_id": "1",
+      "word": "ዳይመንድ",
+      "unk_bucket": "<UNK_OTHER>",
+      "predicted_tag": "N"
+    },
+    {
+      "sentence_id": "1",
+      "word": "በመስረቅ",
+      "unk_bucket": "<UNK_PREP>",
+      "predicted_tag": "NP"
+    },
+    {
+      "sentence_id": "1",
+      "word": "ጠርጥሮ",
+      "unk_bucket": "<UNK_OTHER>",
+      "predicted_tag": "N"
+    },
+    {
+      "sentence_id": "1",
+      "word": "ማዋሉን",
+      "unk_bucket": "<UNK_VN>",
+      "predicted_tag": "VN"
+    }
+  ],
+  "predicted_tag_distribution": {
+    "N": 2728,
+    "NP": 1224,
+    "PUNC": 765,
+    "V": 576,
+    "VP": 481,
+    "VREL": 306,
+    "PREP": 295,
+    "ADJ": 214,
+    "NC": 180,
+    "VN": 172,
+    "AUX": 170,
+    "NUMCR": 157,
+    "PRON": 107,
+    "CONJ": 88,
+    "NPC": 75,
+    "PRONP": 67,
+    "ADV": 65,
+    "NUMP": 52,
+    "ADJP": 41,
+    "VPC": 23,
+    "UNC": 5,
+    "ADJC": 4,
+    "PRONC": 3,
+    "VC": 3,
+    "NUMOR": 2,
+    "NUMC": 1
+  }
+}
