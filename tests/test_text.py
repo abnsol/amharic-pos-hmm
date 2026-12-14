@@ -1,9 +1,12 @@
+import csv
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from gpac_apply import MANUAL_TSV, is_clean_amharic_sentence, load_manual_sentences, sentence_key
 from gui.tagger import LoadedPOSTagger
 from text_norm import merge_phrases, raw_sentences, tokenize_raw_sentence
+from train_hmm import select_phrases
 from viterbi import load_tsv_sentences
 
 
@@ -39,6 +42,17 @@ class TokenizerTests(unittest.TestCase):
         self.assertEqual(first[-2:], ["።", ")"])
         self.assertTrue(is_clean_amharic_sentence(first))
         self.assertEqual(second[0], "እናቱ")
+
+    def test_extra_split_is_an_error_even_if_tokens_match(self):
+        words = ["ልጁ", "መጣ", "!", "እናቱ", "ሄደች", "።"]
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "boundaries.csv"
+            select_phrases([], [(1, words, [])], set(words), path)
+            with path.open() as fh:
+                row = next(csv.DictReader(fh))
+        self.assertEqual(float(row["f1"]), 1.0)
+        self.assertEqual(row["segmentation_errors"], "1")
+        self.assertEqual(row["exact_sentences"], "0")
 
     def test_longest_phrase_wins(self):
         words = ["ኤች", "አይ", "ቪ", "ኤድስ", "።"]

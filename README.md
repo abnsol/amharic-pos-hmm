@@ -41,7 +41,7 @@ Seed 42 fixes the article split and the GPAC shuffle. Only training sentences co
 
 In [results.json](outputs/evaluation/results.json), `by_training_frequency` compares HMM and full MFT on identical tokens. Their usual “unknown” categories differ: with `k=1`, the HMM groups singletons with unseen words, but full MFT remembers them.
 
-Run the regression tests with \`PYTHONPATH=src python -m unittest discover -s tests\`.
+Run the regression tests with `PYTHONPATH=src python -m unittest discover -s tests`.
 
 ## 3. Running Individual Components
 

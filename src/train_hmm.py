@@ -16,7 +16,7 @@ from sklearn.metrics import f1_score
 
 from text_norm import (
     MORPH14_UNK_BUCKETS, SURFACE_UNK_BUCKETS, UNK_TOKEN,
-    map_unknown_token, merge_phrases, tokenize_raw_sentence,
+    map_unknown_token, merge_phrases, raw_sentences,
 )
 from viterbi import load_tsv_sentences, viterbi_decode
 
@@ -267,33 +267,35 @@ def select_phrases(train, validation, known_words, output: Path) -> list[str]:
         return offsets
 
     samples = [
-        (words, boundaries(words), tokenize_raw_sentence(" ".join(words)))
+        (words, boundaries(words), list(raw_sentences(" ".join(words))))
         for _, words, _ in validation
     ]
+    split_errors = sum(len(segments) != 1 for _, _, segments in samples)
     best = set()
     best_f1 = -1
     with output.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh, lineterminator="\n")
-        writer.writerow(["min_share", "phrases", "exact_sentences", "precision", "recall", "f1", "tokens", "unknown_tokens"])
+        writer.writerow(["min_share", "phrases", "exact_sentences", "precision", "recall", "f1",
+                         "tokens", "unknown_tokens", "segmentation_errors"])
         for cutoff in (None, 1.0, 0.75, 0.5, 0.25, 0.0):
             phrases = {
                 w for w, n in joined.items()
                 if cutoff is not None and n / (n + separate[w]) >= cutoff
             }
             correct = predicted = gold = exact = total = unknown = 0
-            for words, expected, raw in samples:
-                tokens = merge_phrases(raw, phrases)
+            for words, expected, segments in samples:
+                tokens = [w for segment in segments for w in merge_phrases(segment, phrases)]
                 total += len(tokens)
                 unknown += sum(token not in known_words for token in tokens)
                 actual = boundaries(tokens)
                 correct += len(expected & actual)
                 predicted += len(actual)
                 gold += len(expected)
-                exact += tokens == words
+                exact += len(segments) == 1 and tokens == words
             precision = correct / predicted if predicted else 0
             recall = correct / gold if gold else 0
             f1 = 2 * correct / (predicted + gold) if predicted + gold else 0
-            writer.writerow([cutoff, len(phrases), exact, precision, recall, f1, total, unknown])
+            writer.writerow([cutoff, len(phrases), exact, precision, recall, f1, total, unknown, split_errors])
             if f1 > best_f1:
                 best_f1 = f1
                 best = phrases

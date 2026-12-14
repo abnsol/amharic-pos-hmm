@@ -212,9 +212,9 @@ The first column contains the initial scores. For example, $V_1(N)=\ln(0.70\time
 ### 4.5 Integrated Tagger Architecture
 The CLI and local Web GUI load the saved model without retraining, run Viterbi and mark unknown words with their emission buckets. The [five non-WIC demonstrations](../outputs/tagger/demo_5_sentences.md) use the same raw tokenizer as GPAC. It preserves common abbreviations and decimals, splits punctuation and applies the normalization from §3.2.
 
-Raw text keeps decimal points and slashes between digits, as in `በ1993/94`. Each sentence restarts at π. For each multiword vocabulary entry we count training occurrences as a single token and as separate words. We keep entries joined at least half the time (405 phrases), taking the longest match first. Demo 4 now recognizes `በአዲስ አበባ` as one token.
+Raw text keeps decimal points and slashes between digits, as in `በ1993/94`. Each sentence restarts at π. Dotted forms such as `ኢ.ኤ.አ` and spaced initials such as `እ . አ . አ` stay within one sequence. For each multiword vocabulary entry we count training occurrences as a single token and as separate words. We keep entries joined at least half the time (405 phrases), taking the longest match first. Demo 4 now recognizes `በአዲስ አበባ` as one token.
 
-We selected the minimum joined share by [validation boundary F1](../outputs/hmm/boundaries.csv). We joined each sentence's gold tokens with spaces and compared internal token boundaries by character offset after removing spaces. Phrase matching raised boundary F1 from 0.9836 to 0.9885 and exact matches from 431 to 497 of 771 sentences. Reconstructed spacing is approximate. Official tagging metrics use the supplied gold boundaries.
+We selected the minimum joined share by [validation boundary F1](../outputs/hmm/boundaries.csv). We joined each sentence's gold tokens with spaces and compared internal token boundaries by character offset after removing spaces. The deployed splitter kept each of the 771 reconstructed sentences in a single sequence. This check detects extra splits within a sentence. It cannot detect missed breaks between sentences. Phrase matching raised boundary F1 from 0.9838 to 0.9887 and exact token matches from 432 to 498. Reconstructed spacing is approximate. Official tagging metrics use the supplied gold boundaries.
 
 ---
 
