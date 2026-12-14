@@ -1,0 +1,72 @@
+{
+  "test_tokens": 21211,
+  "test_sentences": 852,
+  "active_tags_count": 29,
+  "hmm_scores": {
+    "accuracy": 0.861675545707416,
+    "known_accuracy": 0.897817744429807,
+    "unknown_accuracy": 0.6934968017057569,
+    "known_tokens": 17459,
+    "unknown_tokens": 3752,
+    "macro_f1_active": 0.6361968893349945,
+    "macro_f1_all31": 0.5951519287327368,
+    "weighted_f1": 0.8585296866097317
+  },
+  "mft_freq1_scores": {
+    "accuracy": 0.8220734524539154,
+    "known_accuracy": 0.9005393743257821,
+    "unknown_accuracy": 0.27742418569824034,
+    "known_tokens": 18540,
+    "unknown_tokens": 2671,
+    "macro_f1_active": 0.5911943231493311,
+    "macro_f1_all31": 0.5530527539138903,
+    "weighted_f1": 0.814985274959561
+  },
+  "mft_k1_scores": {
+    "accuracy": 0.7952006034604686,
+    "known_accuracy": 0.9069247952345495,
+    "unknown_accuracy": 0.27531982942430705,
+    "known_tokens": 17459,
+    "unknown_tokens": 3752,
+    "macro_f1_active": 0.5590075593595876,
+    "macro_f1_all31": 0.5229425555299367,
+    "weighted_f1": 0.7857705886859825
+  },
+  "delta_vs_mft_freq1": {
+    "accuracy_gain": 0.039602093253500614,
+    "macro_f1_active_gain": 0.04500256618566345,
+    "macro_f1_all31_gain": 0.04209917481884651
+  },
+  "top5_confusions": [
+    {
+      "gold_tag": "VP",
+      "predicted_tag": "NP",
+      "count": 164,
+      "share_of_gold_pct": 10.7
+    },
+    {
+      "gold_tag": "VP",
+      "predicted_tag": "VREL",
+      "count": 135,
+      "share_of_gold_pct": 8.81
+    },
+    {
+      "gold_tag": "NP",
+      "predicted_tag": "VP",
+      "count": 131,
+      "share_of_gold_pct": 3.76
+    },
+    {
+      "gold_tag": "V",
+      "predicted_tag": "N",
+      "count": 118,
+      "share_of_gold_pct": 8.9
+    },
+    {
+      "gold_tag": "N",
+      "predicted_tag": "ADJ",
+      "count": 115,
+      "share_of_gold_pct": 1.52
+    }
+  ]
+}
