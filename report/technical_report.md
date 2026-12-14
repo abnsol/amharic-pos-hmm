@@ -3,7 +3,7 @@
 ## 1. Introduction
 
 ### 1.1 Background
-Part-of-speech (POS) tagging assigns a grammatical category (noun, verb, adjective, preposition, punctuation, etc.) to each word in a sentence based on both the word itself and its syntactic context. POS tagging is a foundational disambiguation task in Natural Language Processing (NLP) because words frequently belong to multiple syntactic classes depending on surrounding context. Downstream NLP applications—including speech synthesis (disambiguating stress/pronunciation), speech recognition language modeling, information retrieval/stemming, shallow parsing, and named entity extraction—depend directly on accurate POS labels.
+Part-of-speech (POS) tagging assigns a grammatical category (noun, verb, adjective, preposition, punctuation, etc.) to each word in a sentence based on both the word itself and its syntactic context. POS tagging is a foundational disambiguation task in Natural Language Processing (NLP) because words frequently belong to multiple syntactic classes depending on surrounding context. Downstream NLP applications, including speech synthesis (disambiguating stress/pronunciation), speech recognition language modeling, information retrieval/stemming, shallow parsing, and named entity extraction, depend directly on accurate POS labels.
 
 For morphologically rich, low-resource languages such as **Amharic**, POS tagging presents distinct challenges. Prefixes (e.g., prepositions `በ-`, `ለ-`, `ከ-`, relativizer `የ-`/`የሚ-`) and suffixes (e.g., plural `-ኦች`/`-ዎች`, possessive pronouns, conjunction clitics `-ና`/`-ም`) combine with verbal and nominal stems to produce a large number of inflected word types, yielding high out-of-vocabulary (OOV) rates when moving across text domains.
 
@@ -12,7 +12,7 @@ Given an Amharic sentence $W = (w_1, w_2, \dots, w_n)$ and a predefined WIC tags
 
 ### 1.3 Objectives
 1. Inspect, clean, normalize, and split the vertical-format Walta Information Center (`wic.vert.gz`) corpus at the **article level** (`80%` train / `10%` validation / `10%` test) with full preprocessing audit logs.
-2. Estimate initial ($\pi$), transition ($A$), and emission ($B$) parameters from the training set using Maximum Likelihood Estimation (MLE) with add-$\alpha$ smoothing and rare/unknown-word handling tuned strictly on the validation set.
+2. Estimate initial (π), transition (A), and emission (B) parameters from the training set using Maximum Likelihood Estimation (MLE) with add-α smoothing and rare/unknown-word handling tuned strictly on the validation set.
 3. Implement **log-space Viterbi** from scratch using NumPy arrays, verify the scores and backpointers against a hand calculation, and demonstrate `float64` underflow avoidance.
 4. Build an integrated CLI and local Web GUI tagger that loads saved parameters from disk without retraining.
 5. Evaluate once on the held-out WIC test set against a Most-Frequent-Tag (MFT) baseline, apply the model to 500 unannotated GPAC sentences plus a manually annotated evaluation subset, and conduct a detailed error analysis.
@@ -25,16 +25,16 @@ In accordance with the project specification, all model parameters ($\pi, A, B$)
 ## 2. Literature Review
 
 ### 2.1 Part-of-Speech Tagging Paradigms
-Rule-based taggers restrict a word’s candidate tags using a lexicon and grammatical constraints. Transformation-based taggers start from a preliminary labeling and learn corrections. Probabilistic taggers such as HMMs instead score complete sequences. An HMM models the joint probability of words and tags; a discriminative model such as a CRF models the tags conditional on the words (course slides 23–32, 81–87; Jurafsky & Martin, 2023, Chapter 8).
+Rule-based taggers restrict a word’s candidate tags using a lexicon and grammatical constraints. Transformation-based taggers start from a preliminary labeling and learn corrections. Probabilistic taggers such as HMMs instead score complete sequences. An HMM models the joint probability of words and tags; a discriminative model such as a CRF models the tags conditional on the words.
 
 A most-frequent-tag (MFT) baseline ignores context. It is a useful comparison because it shows how far lexical counts alone can go. Our HMM also changes how rare words are represented, so the difference between systems is not a measure of transitions alone.
 
 ### 2.2 Hidden Markov Models and Viterbi Decoding
 A first-order HMM models a sentence as a sequence of hidden states $t_1, \dots, t_n \in T$ emitting observed words $w_1, \dots, w_n \in V$ under two simplifying assumptions:
 - **First-order Markov assumption:** $P(t_i \mid t_1, \dots, t_{i-1}) = P(t_i \mid t_{i-1})$.
-- **Output independence:** $P(W\mid T)=\prod_{i=1}^n P(w_i\mid t_i)$. Given the tags, a word’s emission depends only on its own tag (Jurafsky & Martin, 2023, Eq. 8.15).
+- **Output independence:** $P(W\mid T)=\prod_{i=1}^n P(w_i\mid t_i)$. Given the tags, a word’s emission depends only on its own tag.
 
-The gold tags are visible during supervised training, so we estimate the parameters by counting. At inference the tags are hidden. For a fixed sentence, $P(W)$ is constant across candidate paths, so maximizing $P(T\mid W)$ is equivalent to maximizing $P(W,T)$. Viterbi keeps the best path into each state and follows backpointers to recover the whole sequence (course slides 61–66; Jurafsky & Martin, Fig. 8.10).
+The gold tags are visible during supervised training, so we estimate the parameters by counting. At inference the tags are hidden. For a fixed sentence, $P(W)$ is constant across candidate paths, so maximizing $P(T\mid W)$ is equivalent to maximizing $P(W,T)$. Viterbi keeps the best path into each state and follows backpointers to recover the whole sequence.
 
 ### 2.3 Prior Amharic POS Tagging Work
 [Gambäck et al. (2009), Table 3](https://aclanthology.org/W09-0715.pdf#page=6) evaluated Amharic taggers on WIC using ten-fold cross-validation. Their trigram HMM (TnT) achieved 85.56% with the original ELRC tagset, but accuracy differed sharply between known words (90.00%) and unknown words (52.13%). This motivates reporting the two groups separately.
@@ -100,7 +100,7 @@ All `31` original WIC POS tags appear in Training (`PREPC`: 5 and `INT`: 2 do no
 
 ## 4. Method
 
-### 4.1 Parameter Estimation & Add-$\alpha$ Smoothing
+### 4.1 Parameter Estimation & Add-α Smoothing
 The training set contributes 6,447 sentence starts, 160,153 emissions and 153,706 within-sentence transitions (tokens minus sentences). Initial counts estimate how often each tag starts a sentence. Transition counts estimate which tag follows a given tag, excluding positions without a successor. Emission counts estimate which words a tag generates, not which tag a word takes. We add the same $\alpha$ to each possible outcome before normalizing:
 
 $$\pi_\alpha(t) = \frac{C(\text{sentences starting with } t) + \alpha}{C(\text{sentences}) + \alpha |T|}$$
@@ -112,10 +112,14 @@ $$B_\alpha(t, w) = \frac{C(t, w) + \alpha}{C(t) + \alpha(|V| + |U|)}$$
 where $|T| = 31$, $|V|$ is the count of training words occurring $> k$ times, and $|U|$ reserves probability mass for unseen words (`|U| = 1` for single `<UNK>`, `|U| = 6` for `surface6`, and `|U| = 14` for `morph14`).
 
 ### 4.2 Unknown-Word Handling & Validation Tuning
-To avoid over-smoothing unseen words into a single catch-all symbol, we compared **single `<UNK>`** (`|U|=1`), a **6-bucket surface classifier (`surface6`)**, and a **14-bucket Amharic morphosyntactic classifier (`morph14`)** across $k \in \{1, 2\}$ and $\alpha \in \{1.0, 0.1, 0.01, 0.001, 0.0001\}$ on `val.tsv` (`outputs/hmm/validation_tuning.csv`):
+We compared three ways to represent unknown words: a **single `<UNK>` symbol**, **six surface classes (`surface6`)**, and **14 classes based on Amharic word patterns (`morph14`)**. For each strategy, we tested both thresholds $k \in \{1, 2\}$ and all five smoothing values $\alpha \in \{1.0, 0.1, 0.01, 0.001, 0.0001\}$ on `val.tsv`.
+
+The `morph14` strategy uses the following classes:
 - **Numerals and punctuation:** An unknown token containing an ASCII digit or Ethiopic numeral maps to `<UNK_NUM>`, including mixed forms such as `88ኛ`. If it starts with `በ`, `ለ`, `ከ`, `የ`, `እስከ`, `ወደ` or `ስለ`, it maps to `<UNK_NUMP>` instead (e.g. `ከ350`). Punctuation-only and symbol-only tokens map to `<UNK_PUNC>`.
 - **Relative & prepositional buckets:** `<UNK_YE_VREL>` (`የሚ/የማይ/የም-` relative verbs), `<UNK_YE>` (`የተ/የ-` genitives), `<UNK_PREP_CONJ>` (`በ/ለ/ከ/እስከ/ወደ` + `-ና/-ም`), `<UNK_PREP_VP>` (`በ/ለ/ከ` + `ሚ/ማይ/ተ-`), `<UNK_PREP>` (other prepositional prefixes).
 - **Subordinate verbs, verbal nouns & suffixes:** `<UNK_SUB_VP>` (`ስለ/እየ/እንድ/እንዲ/እንደ/ሊ/ሲ/ቢ/ካል/ባል/ሳል/ላል/አይ/አል-`), `<UNK_VN>` (`መ/ማ-` infinitives excluding `-ነት/-ዊ`), `<UNK_CONJ_SUFF>` (`-ና/-ም`), `<UNK_PLUR_N>` (`-ኦች/-ዎች`), `<UNK_VSUFF>` (`-ዋል/-አል/-አች/-ችው`), and `<UNK_OTHER>`.
+
+**Selected validation results (11 of 30 combinations).** The table includes the best setting for each strategy. The [full validation results](../outputs/hmm/validation_tuning.csv) cover all 5 smoothing values × 2 thresholds × 3 strategies.
 
 | UNK Mode | $k$ | $\alpha$ | Known types | Val Overall Acc | Val Known Acc | Val Unknown Acc | Val Macro F1 |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -136,7 +140,7 @@ Selecting **`morph14`, $k=1$, $\alpha=0.001$** strictly on Validation lifts over
 #### Choice of threshold and smoothing
 Training words occurring at most $k$ times are mapped to their unknown symbol. At inference, words not retained in the training vocabulary use the same mapping. The assignment’s two thresholds retain 12,279 types ($k=1$) or 7,978 types ($k=2$). With 14 unknown symbols and $k=1$, $\alpha=1$ adds 12,293 pseudo-counts to each emission denominator but only 31 to each transition row and the initial distribution. This can overwhelm rare tags such as `VC` (152 training tokens).
 
-We selected by token accuracy over the [30 validation settings](../outputs/hmm/validation_tuning.csv), not by macro F1. For `morph14` and $k=1$, $\alpha=0.001$ won by only three correct predictions (16,493 vs 16,490 of 19,151) over $\alpha=0.0001$. The latter gave higher macro F1 (0.5917 vs 0.5773), averaged over all 31 tags.
+We chose the setting with the highest validation token accuracy, not the highest macro F1. For `morph14` and $k=1$, $\alpha=0.001$ won by only three correct predictions (16,493 vs 16,490 of 19,151) over $\alpha=0.0001$. The latter gave higher macro F1 (0.5917 vs 0.5773), averaged over all 31 tags.
 
 ![HMM Transition Matrix Heatmap](../outputs/hmm/A_heatmap.png)
 
@@ -150,7 +154,7 @@ For $n$ tokens and a tagset $T$, decoding takes $O(n \cdot |T|^2)$ time. The sco
 ### 4.4 Worked Example (Compact 3-Tag Sentence)
 For the three words and final punctuation in `ልጁ መጽሐፍ አነበበ ።`, we use a small **teaching HMM** with three states. Its parameters below are defined for hand calculation, not extracted from the 31-tag WIC model.
 
-**Initial Probabilities ($\pi$)**
+**Initial Probabilities (π)**
 
 | Tag $t$ | $\pi(t)$ |
 | :--- | ---: |
@@ -158,7 +162,7 @@ For the three words and final punctuation in `ልጁ መጽሐፍ አነበበ �
 | `V` | 0.25 |
 | `PUNC` | 0.05 |
 
-**Transition Matrix ($A(t' \to t)$)**
+**Transition Matrix (A(t′ → t))**
 
 | From $t'$ \ To $t$ | `N` | `V` | `PUNC` |
 | :--- | ---: | ---: | ---: |
@@ -166,7 +170,7 @@ For the three words and final punctuation in `ልጁ መጽሐፍ አነበበ �
 | `V` | 0.15 | 0.15 | 0.70 |
 | `PUNC` | 0.60 | 0.30 | 0.10 |
 
-**Emission Matrix ($B(t, w)$)**
+**Emission Matrix (B(t, w))**
 
 | Tag $t$ \ Word $w$ | `ልጁ` | `መጽሐፍ` | `አነበበ` | `።` | `<UNK>` |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -220,10 +224,6 @@ The final WIC evaluation uses the validation-selected model on 852 held-out sent
 | Twice or more | 17,459 | 15,675 (89.78%) | 15,834 (90.69%) |
 
 The HMM gets 1,114 more unseen tokens right (**+41.71 percentage points**) but loses 115 correct singleton predictions and 159 on repeated words. The net advantage is **840 tokens, or 3.96 percentage points** overall, with a 0.0450 increase in active macro F1. Both contextual transitions and the treatment of unknowns differ between systems.
-
-**Comparison with prior work.** Our 86.17% accuracy falls within the range reported for unsegmented WIC text. On the original ELRC tagset, [Gambäck et al. (2009), Table 3](https://aclanthology.org/W09-0715.pdf#page=6) reported 85.56% for TnT and 88.30% for SVM on the same ten folds. [Tachbelie et al. (2011), Table 1](https://aflat.org/sites/default/files/files/HLTD201109.pdf#page=4) reported 83.49% for TnT and 86.30% for SVM using their full training set and a 90/5/5 split. We used a single 80/10/10 article split and retained 31 tags. These differences in evaluation and preprocessing prevent a direct ranking. The 3.96-point gain over MFT on the same test tokens is our strongest evidence of improvement.
-
-Gambäck et al. count a word as unknown only if it never appeared in training. Under that definition, our HMM scored 69.45% on unseen tokens and 88.58% on seen tokens (16,422/18,540). The 69.35% in our main table also includes singletons mapped to unknown symbols.
 
 ### 5.2 Per-Tag Performance & Confusion Matrix
 We scored all **21,211 WIC test tokens** (17,459 known and 3,752 unknown). **Support** counts how often a tag occurs in the gold annotations, not how often the model predicts it. For example, 7,542 test tokens are labeled `N`. The model identified 94.46% of those tokens (recall), and 92.33% of its `N` predictions were correct (precision).
