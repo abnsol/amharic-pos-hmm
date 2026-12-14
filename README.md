@@ -1,7 +1,19 @@
 # Amharic POS Tagger (Supervised First-Order HMM + Log-Space Viterbi)
 
-Course: Natural Language Processing (`TSC-7261`), Addis Ababa University  
-Dataset: Walta Information Center (`wic.vert.gz`) & General-Purpose Amharic Corpus (`GPAC.txt`)
+**Course:** Natural Language Processing (`TSC-7261`), Addis Ababa University (AAU CTBE SiTE)  
+**Instructor:** Fantahun B. (PhD)  
+**Date:** December 2026  
+
+**Group Members**
+
+| No. | Name | ID |
+| ---: | :--- | :--- |
+| 1 | Abel Tesfa | UGR/3106/15 |
+| 2 | Abenezer Solomon | UGR/5844/15 |
+| 3 | Dagmawi Kassa | UGR/1821/15 |
+| 4 | Eyasu Getaneh | UGR/4953/15 |
+| 5 | Feven Issayas | UGR/9815/15 |
+
 
 ## 1. Environment Setup
 
@@ -16,8 +28,6 @@ uv pip install numpy==2.0.2 pandas==2.3.3 matplotlib==3.9.4 seaborn==0.13.2 scik
 The recorded run used Python 3.9.6. For a full run, place the two course datasets in `data/raw/`:
 - [WIC](https://nlp.fi.muni.cz/projects/habit/download/wic.vert.gz) → `data/raw/wic.vert.gz` (keep compressed)
 - [GPAC](https://drive.google.com/file/d/1jEOAORylTBAiNKes_JerD6gFF7cnLFyr/view?usp=sharing) → `data/raw/GPAC.txt` (1,063,098,071 bytes)
-
-**Keep [gpac_manual_25.tsv](outputs/gpac/gpac_manual_25.tsv).** This tracked file is a fixed human-labeled input, not a generated template. Both sampling and scoring require exactly 25 distinct sentences after normalization. The pipeline verifies that they occur in GPAC, excludes them from the 500 automatic examples, and scores only adjudicated labels. It never rewrites this file.
 
 ## 2. One-Command Full Reproduction
 
@@ -56,7 +66,7 @@ In [results.json](outputs/evaluation/results.json), `by_training_frequency` comp
     ```
     Select any of the five examples, or enter an Amharic sentence and press **Tag sentence** (Ctrl/⌘ + Enter). Each word sits above its predicted WIC tag. A sand-colored dot marks unknown words. Expand **Viterbi path** to see the exact `<UNK_…>` mappings, previous tags and log scores.
 
-    The GUI works offline. [Inter](https://fontsource.org/fonts/inter) is used for controls and tags, [Noto Serif Ethiopic](https://fontsource.org/fonts/noto-serif-ethiopic) for Amharic text and [JetBrains Mono](https://fontsource.org/fonts/jetbrains-mono) for log scores. The fonts and licenses are bundled in [src/gui/fonts](src/gui/fonts/).
+    The GUI works offline. 
   - Single sentence from CLI:
     ```bash
     python src/gui/tagger.py --text "ሰውሰራሽ አስተውሎት በዘመናዊው አለም ፈጣን ለውጥ እያመጣ ይገኛል።"

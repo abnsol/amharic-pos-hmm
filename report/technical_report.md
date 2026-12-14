@@ -1,21 +1,5 @@
 # Amharic Part-of-Speech Tagging Using a Supervised First-Order Hidden Markov Model and Log-Space Viterbi Decoding
 
-**Course:** Natural Language Processing (`TSC-7261`), Addis Ababa University (AAU CTBE SiTE)  
-**Instructor:** Fantahun B. (PhD)  
-**Date:** December 2026  
-
-**Group Members**
-
-| No. | Name | ID |
-| ---: | :--- | :--- |
-| 1 | Abel Tesfa | UGR/3106/15 |
-| 2 | Abenezer Solomon | UGR/5844/15 |
-| 3 | Dagmawi Kassa | UGR/1821/15 |
-| 4 | Eyasu Getaneh | UGR/4953/15 |
-| 5 | Feven Issayas | UGR/9815/15 |
-
----
-
 ## 1. Introduction
 
 ### 1.1 Background
