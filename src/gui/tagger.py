@@ -13,7 +13,7 @@ if __name__ == "__main__":
     # Running this file directly puts gui/ on the import path, not its parent src/.
     sys.path.insert(0, str(GUI_DIR.parent))
 
-from text_norm import tokenize_raw_sentence
+from text_norm import raw_sentences
 from viterbi import load_saved_model, viterbi_decode
 
 DEMO_NON_WIC_SENTENCES = [
@@ -33,12 +33,24 @@ class LoadedPOSTagger:
         self.unk_mode = str(self.meta["unk_mode"])
         self.tag_to_id = {t: i for i, t in enumerate(self.tags)}
 
-    def tag_sentence(self, text: str) -> dict[str, object]:
-        """Tokenize raw Amharic text with corpus normalization rules and decode with Viterbi."""
-        tokens = tokenize_raw_sentence(text)
-        if not tokens:
-            return {"text": text, "log_prob": 0.0, "unk_count": 0, "tokens": []}
+    def tag_text(self, text: str) -> dict[str, object]:
+        """Restart Viterbi at each sentence and add the independent log scores."""
+        items = []
+        total = 0.0
+        for tokens in raw_sentences(text):
+            sentence, log_prob = self._tag_tokens(tokens)
+            items.extend(sentence)
+            total += log_prob
+        return {
+            "text": text,
+            "log_prob": total,
+            "unk_count": sum(1 for x in items if x["is_unk"]),
+            "tokens": items,
+        }
 
+    tag_sentence = tag_text  # Preserve the single-sentence API.
+
+    def _tag_tokens(self, tokens: list[str]) -> tuple[list[dict], float]:
         pred_tags, log_prob, trace = viterbi_decode(
             tokens,
             self.tags,
@@ -66,12 +78,7 @@ class LoadedPOSTagger:
                 "backpointer": bp_str,
             })
 
-        return {
-            "text": text,
-            "log_prob": float(log_prob),
-            "unk_count": sum(1 for x in items if x["is_unk"]),
-            "tokens": items,
-        }
+        return items, log_prob
 
 
 def format_cli_output(result: dict[str, object]) -> str:
@@ -144,7 +151,7 @@ def launch_gui(tagger: LoadedPOSTagger, html_path: Path, port: int = 8765) -> No
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length)
             payload = json.loads(raw.decode("utf-8"))
-            self._send_json(tagger.tag_sentence(str(payload.get("text", ""))))
+            self._send_json(tagger.tag_text(str(payload.get("text", ""))))
 
         def log_message(self, format: str, *args: object) -> None:  # quiet HTTP logs
             return
@@ -164,7 +171,7 @@ def launch_gui(tagger: LoadedPOSTagger, html_path: Path, port: int = 8765) -> No
 def main() -> None:
     root = GUI_DIR.parent.parent
     parser = argparse.ArgumentParser(description="Amharic HMM + Viterbi POS Tagger (no retraining)")
-    parser.add_argument("--text", type=str, help="Tag a single Amharic sentence from CLI.")
+    parser.add_argument("--text", type=str, help="Tag Amharic text from the CLI.")
     parser.add_argument("--demo5", action="store_true", help="Run & save the 5 non-WIC demo sentences.")
     parser.add_argument("--gui", action="store_true", help="Launch local Web GUI for live tagging.")
     parser.add_argument("--port", type=int, default=8765, help="Port for --gui (default: 8765).")
@@ -178,7 +185,7 @@ def main() -> None:
             print(format_cli_output(res))
             print("-" * 50)
     elif args.text:
-        print(format_cli_output(tagger.tag_sentence(args.text)))
+        print(format_cli_output(tagger.tag_text(args.text)))
     elif args.gui:
         launch_gui(tagger, GUI_DIR / "tagger.html", port=args.port)
     else:
@@ -190,7 +197,7 @@ def main() -> None:
                 break
             if not line or line.lower() in {"quit", "exit", "q"}:
                 break
-            print(format_cli_output(tagger.tag_sentence(line)))
+            print(format_cli_output(tagger.tag_text(line)))
 
 
 if __name__ == "__main__":

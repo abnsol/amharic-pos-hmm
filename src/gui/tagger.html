@@ -220,7 +220,7 @@
   <main class="wrap">
     <form id="tagger">
       <div class="row between heading">
-        <h2><label for="inputText">Input sentence</label></h2>
+        <h2><label for="inputText">Input text</label></h2>
         <button id="clear" type="button">
           <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13"/></svg>
           Clear
@@ -231,7 +231,7 @@
         <div class="row between controls">
           <div class="row examples">Examples <div id="presets" class="row"></div></div>
           <button type="submit" class="primary" title="Ctrl or ⌘ + Enter">
-            Tag sentence
+            Tag text
             <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>
           </button>
         </div>
@@ -260,7 +260,7 @@
           <div class="scroll">
             <table aria-label="Viterbi winning path">
               <thead>
-                <tr><th>#</th><th>Word</th><th>POS tag</th><th>Mapped token</th><th>Previous tag</th><th>Log score</th></tr>
+                <tr><th>#</th><th>Word</th><th>POS tag</th><th>Mapped token</th><th>Previous tag</th><th>Sentence log score</th></tr>
               </thead>
               <tbody id="traceBody"></tbody>
             </table>

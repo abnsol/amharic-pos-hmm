@@ -198,9 +198,9 @@ The first column contains the initial scores. For example, $V_1(N)=\ln(0.70\time
 [Decoder output](../outputs/viterbi/demos_and_underflow.json) records these tables and the reverse path. The verification checks every score to six decimal places, every backpointer, the winning tags and the log probability.
 
 ### 4.5 Integrated Tagger Architecture
-The CLI and local Web GUI load the saved model without retraining, run Viterbi and mark unknown words with their emission buckets. The [five non-WIC demonstrations](../outputs/tagger/demo_5_sentences.md) use the same raw tokenizer as GPAC. It preserves common abbreviations and decimals, splits punctuation and applies the normalization from §3.2.
+The CLI and local Web GUI load the saved model without retraining and mark unknown words with their emission buckets. For multi-sentence input, Viterbi starts each sentence from the initial tag distribution. The total log score is the sum of the sentence scores. The [five non-WIC demonstrations](../outputs/tagger/demo_5_sentences.md) use the same raw tokenizer as the automatic GPAC tagger. It preserves common abbreviations, decimals and slash-separated numbers like `በ1993/94`, separates surrounding punctuation and applies the normalization from §3.2.
 
-WIC supplies token boundaries that cannot always be inferred from raw text. For example, WIC sometimes treats `በአዲስ አበባ` as one token, while demo 4 splits it into two. The same issue affects slash-separated numbers: the WIC token `በ1993/94` becomes `በ1993`, `/` and `94`. WIC accuracy measures tagging with the supplied boundaries, not end-to-end segmentation.
+WIC supplies token boundaries that cannot always be inferred from raw text. For example, WIC sometimes treats `በአዲስ አበባ` as one token, while demo 4 splits it into two. WIC accuracy measures tagging with the supplied boundaries, not end-to-end segmentation.
 
 ---
 
@@ -264,9 +264,9 @@ Punctuation has distinctive forms and a high training count. In contrast, `NUMC`
 
 For the language check only, we excluded standalone tokens from a fixed list: `። ፣ ፤ ፡ ! ? " ' ( ) / -`. At least four tokens had to remain, and at least 80% of them had to contain a character in the Ethiopic block (`U+1200–U+137F`). This list does not cover all punctuation: `፥`, for example, counts as Ethiopic.
 
-Deduplication yielded 22,950 candidates. We shuffled with seed 42 and selected 500, replacing any overlap with the fixed manual sample using the next eligible candidate. All 525 selected sentences (500 automatic and 25 manual) also met the 80% threshold when we rechecked them excluding all punctuation-only tokens.
+For sampling, we kept numeric slashes separate to match the original annotations (e.g., `15 / 2009` in sentence 25). Deduplication yielded 22,950 candidates. We shuffled with seed 42 and selected 500, replacing any overlap with the fixed manual sample using the next eligible candidate. We then tokenized the 500 raw sentences for tagging without changing the manual annotations. All 525 selected sentences (500 automatic and 25 manual) also met the 80% threshold when we rechecked them excluding all punctuation-only tokens.
 
-The [automatic output](../outputs/gpac/gpac_500_tagged.tsv) has **7,801 tokens, of which 3,206 (41.10%) are unknown** to the model. Examples include `?` (35), `(` (28), `እኔ` (6) and `ስርአት` (5). Unknown symbols are internal emission lookups, not output tags. The [statistics](../outputs/gpac/gpac_stats.json) measure vocabulary coverage, not accuracy.
+The [automatic output](../outputs/gpac/gpac_500_tagged.tsv) has **7,799 tokens, of which 3,206 (41.11%) are unknown** to the model. Examples include `?` (35), `(` (28), `እኔ` (6) and `ስርአት` (5). Unknown symbols are internal emission lookups, not output tags. The [statistics](../outputs/gpac/gpac_stats.json) measure vocabulary coverage, not accuracy.
 
 **Manual evaluation.** The [fixed annotated sample](../outputs/gpac/gpac_manual_25.tsv) has 25 sentences, all verified against the GPAC candidate pool. Abenezer Solomon and Dagmawi Kassa agreed on 413 of 421 tokens before adjudication (98.10%; Cohen’s κ = 0.9782). Using the adjudicated tags, the [model scored](../outputs/gpac/gpac_manual_eval.json) **332/421 correct (78.86%)** and **0.5972 macro F1** over 26 active tags. Known accuracy was 240/268 (89.55%); unknown accuracy was 92/153 (60.13%). Unknowns made up 36.34% of this sample but accounted for 61 of its 89 errors.
 

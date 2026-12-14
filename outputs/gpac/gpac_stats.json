@@ -9,9 +9,9 @@
     "manual_sentences_excluded": 25,
     "seed": 42
   },
-  "application_tokens": 7801,
+  "application_tokens": 7799,
   "unknown_tokens": 3206,
-  "unknown_share_pct": 41.0973,
+  "unknown_share_pct": 41.1078,
   "unknown_bucket_counts": {
     "<UNK_OTHER>": 1533,
     "<UNK_PREP>": 431,
@@ -205,7 +205,7 @@
   "predicted_tag_distribution": {
     "N": 2731,
     "NP": 1220,
-    "PUNC": 765,
+    "PUNC": 764,
     "V": 576,
     "VP": 484,
     "VREL": 303,
@@ -214,7 +214,7 @@
     "NC": 180,
     "VN": 172,
     "AUX": 168,
-    "NUMCR": 153,
+    "NUMCR": 152,
     "PRON": 107,
     "CONJ": 90,
     "NPC": 77,

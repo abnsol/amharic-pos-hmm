@@ -2670,9 +2670,7 @@ Sentence ID	Word	Predicted tag
 170	።	PUNC
 171	ባህርዳር	N
 171	ሚያዝያ	N
-171	10	NUMCR
-171	/	PUNC
-171	2009	NUMCR
+171	10/2009	NUMCR
 171	በአማራ	NP
 171	ክልል	N
 171	አባይ	N

@@ -67,8 +67,7 @@ def sample_gpac_sentences(
 ) -> tuple[list[list[str]], dict[str, int]]:
     """Sample automatic examples without reusing the manually labeled sentences."""
     file_size = gpac_path.stat().st_size
-    seen: set[tuple[str, ...]] = set()
-    pool: list[list[str]] = []
+    pool: dict[tuple[str, ...], str] = {}
     candidates_scanned = 0
 
     with gpac_path.open("rb") as fh:
@@ -91,23 +90,22 @@ def sample_gpac_sentences(
                 if not seg:
                     continue
                 candidates_scanned += 1
-                tokens = tokenize_raw_sentence(seg)
-                if not is_clean_amharic_sentence(tokens):
-                    continue
-                key = tuple(tokens)
-                if key not in seen:
-                    seen.add(key)
-                    pool.append(tokens)
+                # Sample on the original annotation boundaries (15 / 2009), then tag the raw text.
+                tokens = tokenize_raw_sentence(re.sub(r"(?<=\d)/(?=\d)", " / ", seg))
+                if is_clean_amharic_sentence(tokens):
+                    pool.setdefault(tuple(tokens), seg)
 
-    if not reserved.issubset(seen):
+    if not reserved.issubset(pool):
         raise ValueError("Some manual sentences are absent from the GPAC pool. Check the corpus and tokenization.")
     if len(pool) - len(reserved) < n_app:
         raise ValueError(f"Not enough distinct GPAC sentences for {n_app} automatic examples")
 
-    random.Random(seed).shuffle(pool)
+    keys = list(pool)
+    random.Random(seed).shuffle(keys)
     # Keep existing demo IDs stable: replace only overlaps with the next eligible sentences.
-    replacements = (s for s in pool[n_app:] if tuple(s) not in reserved)
-    app_sentences = [next(replacements) if tuple(s) in reserved else s for s in pool[:n_app]]
+    replacements = (key for key in keys[n_app:] if key not in reserved)
+    selected = [next(replacements) if key in reserved else key for key in keys[:n_app]]
+    app_sentences = [tokenize_raw_sentence(pool[key]) for key in selected]
 
     extraction_info = {
         "gpac_file_bytes": file_size,

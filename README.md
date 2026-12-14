@@ -59,15 +59,15 @@ In [results.json](outputs/evaluation/results.json), `by_training_frequency` comp
   ```
   The worked example uses a three-tag teaching HMM, not the trained 31-tag model. The JSON includes the parameter tables, scores, backpointers, final argmax and reverse path. The 110-token stress test joins two validation sequences for numerical illustration only.
 - **4. Integrated POS Tagger (loads saved parameters from `models/`, no retraining):**
-  WIC supplies token boundaries. The CLI, GUI and GPAC share a raw tokenizer and use WIC normalization, but cannot reproduce every WIC boundary. For example, WIC can treat a multiword span or a slash-separated number like `በ1993/94` as one token. The raw tokenizer splits the latter into `በ1993`, `/` and `94`.
+  The CLI, GUI and automatic GPAC tagger share a raw tokenizer and use WIC normalization. The tokenizer keeps numbers like `በ1993/94` intact but cannot reproduce every WIC boundary. For example, it splits `በአዲስ አበባ` into two words where WIC sometimes uses one token.
   - Web GUI (recommended for live demo):
     ```bash
     python src/gui/tagger.py --gui
     ```
-    Select any of the five examples, or enter an Amharic sentence and press **Tag sentence** (Ctrl/⌘ + Enter). Each word sits above its predicted WIC tag. A sand-colored dot marks unknown words. Expand **Viterbi path** to see the exact `<UNK_…>` mappings, previous tags and log scores.
+    Select any of the five examples, or enter Amharic text and press **Tag text** (Ctrl/⌘ + Enter). Each word sits above its predicted WIC tag. A sand-colored dot marks unknown words. Expand **Viterbi path** to see the exact `<UNK_…>` mappings, previous tags and log scores. Each sentence starts with `START`, including after a line break.
 
     The GUI works offline. 
-  - Single sentence from CLI:
+  - Text from CLI:
     ```bash
     python src/gui/tagger.py --text "ሰውሰራሽ አስተውሎት በዘመናዊው አለም ፈጣን ለውጥ እያመጣ ይገኛል።"
     ```
