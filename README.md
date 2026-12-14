@@ -39,7 +39,9 @@ python src/main.py
 
 Seed 42 fixes the article split and the GPAC shuffle. Only training sentences contribute counts. The validation set selects the unknown-word strategy, threshold and smoothing by token accuracy. Use `python src/train_hmm.py` for validation experiments; do not use test or GPAC scores to choose settings.
 
-In [results.json](outputs/evaluation/results.json), `by_training_frequency` compares HMM and full MFT on identical tokens. Their usual “unknown” categories differ: with `k=1`, the HMM groups singletons with unseen words, but full MFT remembers them.
+The [50 validation settings](outputs/hmm/validation_tuning.csv) compare five mappings, two rare-word thresholds and five smoothing values. The selected model uses **Morph25 + learned affixes + word families** (`family`, `k=2`, `α=0.0001`). This supervised extension learns its [observation classes](src/unknown.py) only from training words and their labels. A class such as `<UNK_FAMILY_V>` is an emission symbol, not a forced prediction. The saved model includes the fitted mapping, so the GUI and CLI need no training data.
+
+The model scored **89.03% on validation** and **88.71% on WIC test** (90.01% known, 83.83% unknown). With `k=2`, the HMM treats words seen zero, one or two times in training as unknown. Full MFT remembers every word seen at least once. The [frequency breakdown](outputs/evaluation/results.json) compares them on identical tokens. The [WIC error table](outputs/evaluation/wic_errors.tsv) records each mismatch with its sentence ID and one-based position.
 
 ## 3. Running Individual Components
 
