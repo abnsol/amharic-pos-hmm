@@ -37,7 +37,7 @@ With the inputs above, one command regenerates the processed splits, model, tabl
 python src/main.py
 ```
 
-Seed 42 fixes the article split and the GPAC shuffle. Only training sentences contribute counts. The validation set selects the unknown-word strategy, threshold and smoothing by token accuracy. Use `python src/train_hmm.py` for validation experiments; do not use test or GPAC scores to choose settings.
+Seed 42 fixes the article split and the GPAC shuffle. Only training sentences contribute counts. The validation set selects the unknown-word strategy, threshold and smoothing by token accuracy. The [controlled comparison](outputs/hmm/validation_ablation.json) measures the effect of learned transitions on validation. Use `python src/train_hmm.py` for validation experiments; do not use test or GPAC scores to choose settings.
 
 In [results.json](outputs/evaluation/results.json), `by_training_frequency` compares HMM and full MFT on identical tokens. Their usual “unknown” categories differ: with `k=1`, the HMM groups singletons with unseen words, but full MFT remembers them.
 

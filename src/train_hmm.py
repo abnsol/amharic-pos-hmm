@@ -344,7 +344,25 @@ def run_training_and_tuning(
     best_row = max(tuning_rows, key=lambda r: float(r["val_accuracy"]))
     best_key = (str(best_row["unk_mode"]), int(best_row["k"]))
     vocab, known_words, c_init, c_trans, c_emit = cached[best_key]
-    pi, A, B = smooth_parameters(c_init, c_trans, c_emit, alpha=float(best_row["alpha"]))
+    alpha = float(best_row["alpha"])
+    pi, A, B = smooth_parameters(c_init, c_trans, c_emit, alpha=alpha)
+
+    # Keep the winning vocabulary, emissions and smoothing fixed. With identical
+    # transition rows the next tag is independent of its predecessor.
+    prior = c_emit.sum(axis=1) + alpha
+    prior /= prior.sum()
+    independent = np.broadcast_to(prior, A.shape)
+    word_to_id = {word: i for i, word in enumerate(vocab)}
+    comparison = {}
+    for name, initial, transitions in (
+        ("independent", prior, independent),
+        ("independent_with_pi", pi, independent),
+    ):
+        comparison[name] = evaluate_on_validation(
+            val_sentences, tags, word_to_id, known_words, initial, transitions, B, best_key[0],
+        )
+    comparison["hmm"] = {k: v for k, v in best_row.items() if k.startswith("val_")}
+    (hmm_dir / "validation_ablation.json").write_text(json.dumps(comparison, indent=2), encoding="utf-8")
 
     save_training_deliverables(
         tags=tags,

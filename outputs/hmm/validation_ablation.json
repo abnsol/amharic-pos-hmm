@@ -1,0 +1,23 @@
+{
+  "independent": {
+    "val_accuracy": 0.8642368544723513,
+    "val_known_acc": 0.9110074746055069,
+    "val_unk_acc": 0.6549456832475701,
+    "val_macro_f1": 0.5602922414163959,
+    "val_unk_tokens": 3498
+  },
+  "independent_with_pi": {
+    "val_accuracy": 0.8637669051224479,
+    "val_known_acc": 0.9101769628825145,
+    "val_unk_acc": 0.6560891938250428,
+    "val_macro_f1": 0.5591095250360987,
+    "val_unk_tokens": 3498
+  },
+  "hmm": {
+    "val_accuracy": 0.8612082919951961,
+    "val_known_acc": 0.9030856704785025,
+    "val_unk_acc": 0.673813607775872,
+    "val_macro_f1": 0.5772852134375895,
+    "val_unk_tokens": 3498
+  }
+}

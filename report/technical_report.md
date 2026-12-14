@@ -142,6 +142,18 @@ Training words occurring at most $k$ times are mapped to their unknown symbol. A
 
 We chose the setting with the highest validation token accuracy, not the highest macro F1. For `morph14` and $k=1$, $\alpha=0.001$ won by only three correct predictions (16,493 vs 16,490 of 19,151) over $\alpha=0.0001$. The latter gave higher macro F1 (0.5917 vs 0.5773), averaged over all 31 tags.
 
+#### What do learned transitions contribute?
+
+For the [validation comparison](../outputs/hmm/validation_ablation.json), we held the selected vocabulary, rare-word mapping and emissions fixed. We estimated the tag prior from training tag counts with the same add-α smoothing. Assigning that prior to every transition row removes dependence on the previous tag. The first two rows below differ only in the distribution at the first word.
+
+| Initial distribution | Transition rows | Accuracy | Unknown accuracy | Macro F1 (31 tags) |
+| --- | --- | ---: | ---: | ---: |
+| Tag prior | Tag prior | 86.42% | 65.49% | 0.5603 |
+| π | Tag prior | 86.38% | 65.61% | 0.5591 |
+| π | Learned A | 86.12% | 67.38% | 0.5773 |
+
+With π fixed, learned transitions raised unknown accuracy by 1.77 percentage points and macro F1 by 0.0182. Overall accuracy fell by 0.26 points. These are validation diagnostics for the selected HMM. The required test comparison against MFT also changes how rare words are handled.
+
 ![HMM Transition Matrix Heatmap](../outputs/hmm/A_heatmap.png)
 
 ### 4.3 Log-Space Viterbi Decoding & Complexity
