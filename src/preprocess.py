@@ -39,6 +39,10 @@ def parse_wic(raw_path: Path) -> tuple[list[Article], dict[str, int]]:
         "dropped_empty_word_lines": 0,
         "dropped_empty_tag_lines": 0,
         "glued_sentence_end_tokens": 0,
+        "multiword_tokens": 0,
+        "full_stops_with_non_punc_tags": 0,
+        "nfc_changed": 0,
+        "homophone_folded": 0,
         "kept_tokens_total": 0,
         "kept_sentences_total": 0,
     }
@@ -120,6 +124,10 @@ def parse_wic(raw_path: Path) -> tuple[list[Article], dict[str, int]]:
 
             if word != "።" and word.endswith("።"):
                 stats["glued_sentence_end_tokens"] += 1
+            if word == "።" and tag != "PUNC":
+                stats["full_stops_with_non_punc_tags"] += 1
+            if " " in word:
+                stats["multiword_tokens"] += 1
 
             cur_words.append(word)
             cur_tags.append(tag)
@@ -246,10 +254,16 @@ def run_preprocessing(
                 f"{share:.4f}",
             ])
 
-    # Preprocessing log and split manifest
+    # Different article IDs can repeat news text. Audit it without changing the split.
+    train_text = {tuple(words) for article in splits["train"] for words, _ in article.sentences}
+    repeated = [len(words) for article in splits["test"] for words, _ in article.sentences if tuple(words) in train_text]
+    stats["test_sentences_repeated_in_train"] = len(repeated)
+    stats["test_tokens_in_repeated_sentences"] = sum(repeated)
+
     log_payload = {
         "seed": seed,
-        "punctuation_policy": "Keep all punctuation tokens with original WIC tag (PUNC)",
+        "token_policy": "Keep each annotated WIC word field as one token, including multiword spans",
+        "punctuation_policy": "Keep punctuation with its original WIC tag, usually PUNC",
         "sentence_boundary_policy": "Break at <doc>, <title>, </title>, and word.endswith('።')",
         "normalization_policy": "Strip outer whitespace, Unicode NFC, \\x93->\", strip \\x91, log \\x97, fold ሐ/ኀ->ሀ, ሠ->ሰ, ዐ->አ, ፀ->ጸ",
         "counts": stats,
