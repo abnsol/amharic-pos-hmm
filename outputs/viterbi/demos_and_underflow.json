@@ -136,7 +136,8 @@
       ],
       "length_tokens": 110,
       "raw_probability_product": 0.0,
-      "log_space_score": -838.8820068160834
+      "log_space_score": -838.8820068160834,
+      "probability_from_log": "4.76621327E-365"
     }
   },
   "three_amharic_sentences": [

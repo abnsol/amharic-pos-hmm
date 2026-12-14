@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from typing import Sequence
 
@@ -321,6 +322,7 @@ def run_viterbi_demos(
                 "length_tokens": len(compound_words),
                 "raw_probability_product": comp_raw_prod,
                 "log_space_score": comp_log_prob,
+                "probability_from_log": f"{Decimal(str(comp_log_prob)).exp():.8E}",
             },
         },
         "three_amharic_sentences": demo_outputs,

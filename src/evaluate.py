@@ -18,7 +18,7 @@ from sklearn.metrics import (
     precision_recall_fscore_support,
 )
 
-from viterbi import load_saved_model, load_tsv_sentences, viterbi_decode
+from viterbi import load_saved_model, load_tsv_sentences, raw_path_probability, viterbi_decode
 
 
 def build_mft_baseline(
@@ -97,12 +97,26 @@ def run_test_evaluation(
         for group in ("unseen", "once", "twice_or_more")
     }
 
-    for _, words, gold in test_sentences:
-        pred_hmm, _, trace = viterbi_decode(
+    longest = {}
+    underflows = 0
+    for sid, words, gold in test_sentences:
+        pred_hmm, score, trace = viterbi_decode(
             words, tags, arrays["log_pi"], arrays["log_A"], arrays["log_B"],
             word_to_id, unk_mode=unk_mode, return_trace=True,
         )
         assert trace is not None
+
+        # Inspect the winning path during final evaluation, after model selection.
+        raw, log_check = raw_path_probability(
+            words, pred_hmm, tags, arrays["pi"], arrays["A"], arrays["B"], word_to_id, unk_mode,
+        )
+        assert np.isclose(score, log_check)
+        underflows += int(raw == 0.0)
+        if len(words) > longest.get("length_tokens", 0):
+            longest = {
+                "sentence_id": sid, "length_tokens": len(words),
+                "raw_probability_product": raw, "log_space_score": score,
+            }
 
         y_true.extend(gold)
         y_pred_hmm.extend(pred_hmm)
@@ -220,6 +234,7 @@ def run_test_evaluation(
     summary = {
         "test_tokens": len(y_true),
         "test_sentences": len(test_sentences),
+        "underflow_demo": {"longest_test_sentence": longest, "zero_products": underflows},
         "active_tags_count": len(active_tags),
         "hmm_scores": hmm_scores,
         "mft_freq1_scores": mft_scores,

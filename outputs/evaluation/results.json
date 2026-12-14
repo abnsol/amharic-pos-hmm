@@ -1,6 +1,15 @@
 {
   "test_tokens": 21211,
   "test_sentences": 852,
+  "underflow_demo": {
+    "longest_test_sentence": {
+      "sentence_id": 154,
+      "length_tokens": 56,
+      "raw_probability_product": 2.741111074424193e-179,
+      "log_space_score": -411.1543683061132
+    },
+    "zero_products": 0
+  },
   "active_tags_count": 29,
   "hmm_scores": {
     "accuracy": 0.861675545707416,

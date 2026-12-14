@@ -57,7 +57,7 @@ In [results.json](outputs/evaluation/results.json), `by_training_frequency` comp
   ```bash
   python src/viterbi.py
   ```
-  The worked example uses a three-tag teaching HMM, not the trained 31-tag model. The JSON includes the parameter tables, scores, backpointers, final argmax and reverse path. The 110-token stress test joins two validation sequences for numerical illustration only.
+  The worked example uses a three-tag teaching HMM, not the trained 31-tag model. The JSON includes the parameter tables, scores, backpointers, final argmax and reverse path. The 110-token stress test joins two validation sequences for numerical illustration only. Step 5 records the longest real test sentence and counts zero products during final evaluation.
 - **4. Integrated POS Tagger (loads saved parameters from `models/`, no retraining):**
   WIC and manual evaluation preserve annotated boundaries. Raw input uses the same normalization, keeps `በ1993/94` intact and matches training phrases such as `በአዲስ አበባ`. See [validation boundary scores](outputs/hmm/boundaries.csv).
   - Web GUI (recommended for live demo):

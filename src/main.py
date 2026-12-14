@@ -46,6 +46,7 @@ def main() -> None:
 
     print("\n=== [5/6] Evaluating once on WIC Test Set + MFT baseline ===")
     t5 = run_test_evaluation(processed_dir, models_dir, outputs_dir)
+    print("WIC underflow check:", t5["underflow_demo"])
     print("HMM test scores:", json.dumps(t5["hmm_scores"], indent=2))
     print("MFT (freq>=1) test scores:", json.dumps(t5["mft_freq1_scores"], indent=2))
 
