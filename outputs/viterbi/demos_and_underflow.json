@@ -1,0 +1,171 @@
+{
+  "complexity": "O(n * |T|^2) time, O(n * |T|) memory",
+  "mini_worked_example": {
+    "words": [
+      "ልጁ",
+      "መጽሐፍ",
+      "አነበበ",
+      "።"
+    ],
+    "predicted_tags": [
+      "N",
+      "N",
+      "V",
+      "PUNC"
+    ],
+    "best_log_prob": -5.010447311766041,
+    "linear_prob": 0.006667920000000001,
+    "matches_hand_trace": true
+  },
+  "underflow_demo": {
+    "single_long_val_sentence": {
+      "sentence_id": 581,
+      "length_tokens": 61,
+      "raw_probability_product": 3.0299087426166902e-201,
+      "log_space_score": -461.71107119068387
+    },
+    "compound_long_sentence_underflow": {
+      "source_val_ids": [
+        581,
+        611
+      ],
+      "length_tokens": 110,
+      "raw_probability_product": 0.0,
+      "log_space_score": -838.8820068160834
+    }
+  },
+  "three_amharic_sentences": [
+    {
+      "sentence": "ኢትዮጵያ በአፍሪካ ቀንድ ትገኛለች ።",
+      "log_prob": -33.0516477342382,
+      "tokens": [
+        {
+          "word": "ኢትዮጵያ",
+          "tag": "N",
+          "is_unk": false,
+          "mapped_token": "ኢትዮጵያ"
+        },
+        {
+          "word": "በአፍሪካ",
+          "tag": "NP",
+          "is_unk": false,
+          "mapped_token": "በአፍሪካ"
+        },
+        {
+          "word": "ቀንድ",
+          "tag": "N",
+          "is_unk": false,
+          "mapped_token": "ቀንድ"
+        },
+        {
+          "word": "ትገኛለች",
+          "tag": "V",
+          "is_unk": true,
+          "mapped_token": "<UNK_OTHER>"
+        },
+        {
+          "word": "።",
+          "tag": "PUNC",
+          "is_unk": false,
+          "mapped_token": "።"
+        }
+      ]
+    },
+    {
+      "sentence": "ተማሪዎቹ ትምህርት ቤት ሄዱ ።",
+      "log_prob": -29.98376416375762,
+      "tokens": [
+        {
+          "word": "ተማሪዎቹ",
+          "tag": "N",
+          "is_unk": false,
+          "mapped_token": "ተማሪዎቹ"
+        },
+        {
+          "word": "ትምህርት",
+          "tag": "N",
+          "is_unk": false,
+          "mapped_token": "ትምህርት"
+        },
+        {
+          "word": "ቤት",
+          "tag": "N",
+          "is_unk": false,
+          "mapped_token": "ቤት"
+        },
+        {
+          "word": "ሄዱ",
+          "tag": "V",
+          "is_unk": true,
+          "mapped_token": "<UNK_OTHER>"
+        },
+        {
+          "word": "።",
+          "tag": "PUNC",
+          "is_unk": false,
+          "mapped_token": "።"
+        }
+      ]
+    },
+    {
+      "sentence": "ሰውሰራሽ አስተውሎት በዘመናዊው አለም ፈጣን ለውጥ እያመጣ ይገኛል ።",
+      "log_prob": -50.65309878619929,
+      "tokens": [
+        {
+          "word": "ሰውሰራሽ",
+          "tag": "N",
+          "is_unk": true,
+          "mapped_token": "<UNK_OTHER>"
+        },
+        {
+          "word": "አስተውሎት",
+          "tag": "N",
+          "is_unk": true,
+          "mapped_token": "<UNK_OTHER>"
+        },
+        {
+          "word": "በዘመናዊው",
+          "tag": "NP",
+          "is_unk": true,
+          "mapped_token": "<UNK_PREP>"
+        },
+        {
+          "word": "አለም",
+          "tag": "N",
+          "is_unk": false,
+          "mapped_token": "አለም"
+        },
+        {
+          "word": "ፈጣን",
+          "tag": "ADJ",
+          "is_unk": false,
+          "mapped_token": "ፈጣን"
+        },
+        {
+          "word": "ለውጥ",
+          "tag": "N",
+          "is_unk": false,
+          "mapped_token": "ለውጥ"
+        },
+        {
+          "word": "እያመጣ",
+          "tag": "N",
+          "is_unk": true,
+          "mapped_token": "<UNK_OTHER>"
+        },
+        {
+          "word": "ይገኛል",
+          "tag": "V",
+          "is_unk": false,
+          "mapped_token": "ይገኛል"
+        },
+        {
+          "word": "።",
+          "tag": "PUNC",
+          "is_unk": false,
+          "mapped_token": "።"
+        }
+      ]
+    }
+  ]
+}
